@@ -19,7 +19,7 @@ public final class CheckService extends Service {
         }
     }
 
-    static volatile View view = new View(false, "Ready", "Pokémon GO 0.435.2 · ARM64");
+    static volatile View view = new View(false, "Ready", "Pokémon GO 0.437.0 · ARM64");
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile NativeCheckRunner runner;
     private PowerManager.WakeLock wake;
