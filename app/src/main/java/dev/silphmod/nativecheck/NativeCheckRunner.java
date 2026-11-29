@@ -546,8 +546,8 @@ final class NativeCheckRunner {
         startupStage = "game_profile";
         settings.config(mode, readonly);
         PackageInfo info = context.getPackageManager().getPackageInfo(GAME, 0);
-        if (!"0.435.2".equals(info.versionName))
-            throw new IOException("Pokémon GO 0.435.2 required");
+        if (!"0.437.0".equals(info.versionName))
+            throw new IOException("Pokémon GO 0.437.0 required");
         for (String other : new String[]{"dev.silphmod.nativetest", "dev.silphmod.nativecheck"}) {
             if (other.equals(BuildConfig.APPLICATION_ID)) continue;
             String services = command("dumpsys activity services " + other, 8000);
