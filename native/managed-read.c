@@ -316,7 +316,12 @@ find_field(Read *state, void *klass, const char *name, const char *space, const 
             return NULL;
         }
     }
-    if (!found)*status = silph_contract_at(__LINE__);
+    if (!found) {
+        __android_log_print(ANDROID_LOG_INFO, "SilphFarmer",
+                            "field not found name=%s space=%s type=%s", name ? name : "-",
+                            space ? space : "-", type ? type : "-");
+        *status = silph_contract_at(__LINE__);
+    }
 #if defined(SILPH_PILOT_COMBINED) && defined(SILPH_PILOT_SERVICE)
     if(found&&!*status&&cached)cache_put(cached,actual_class,name,0,0,found);
     if(found&&!*status&&typed){*typed=(ReadTypeCacheEntry){.klass=actual_class,.member=found};memcpy(typed->space,space,strlen(space)+1);memcpy(typed->name,type,strlen(type)+1);}
@@ -529,7 +534,12 @@ call_internal(Read *state, SilphManagedRef ref, void *static_class, const char *
             found = method;
         }
     }
-    if (!status && !found)status = silph_contract_at(__LINE__);
+    if (!status && !found) {
+        __android_log_print(ANDROID_LOG_INFO, "SilphFarmer",
+                            "method not found name=%s args=%u kind=%u", name ? name : "-",
+                            (unsigned) count, (unsigned) kind);
+        status = silph_contract_at(__LINE__);
+    }
 #if defined(SILPH_PILOT_COMBINED) && defined(SILPH_PILOT_SERVICE)
     if(!status&&cache_store&&found)cache_put(cached,actual_class,name,kind,static_class!=NULL,found);
 #endif
@@ -587,7 +597,11 @@ int silph_read_type_object(void *memory, const char *assembly, const char *space
     void *klass = lookup_class(state, assembly, space, name);
     const void *type = klass ? state->base.class_get_type(klass) : NULL;
     void *value = type ? state->api.type_get_object(type) : NULL;
-    if (!status && !value)status = silph_contract_at(__LINE__);
+    if (!status && !value) {
+        __android_log_print(ANDROID_LOG_INFO, "SilphFarmer", "type object missing %s.%s in %s",
+                            space ? space : "-", name ? name : "-", assembly ? assembly : "-");
+        status = silph_contract_at(__LINE__);
+    }
     if (!status)status = silph_managed_retain(state->managed, value, false, output);
     return leave_read(state, status);
 }
