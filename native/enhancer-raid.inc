@@ -790,7 +790,7 @@ static void raid_open(Enhancer *s) {
     s->raid_director = field(s, s->raid_class, "eqsc", "Niantic.Holoholo.VNext.IBattleDirector");
     s->raid_manager = field(s, s->raid_class, "eqrg",
                             "Niantic.Holoholo.VNext.IRaidBattlePokemonManager");
-    s->raid_master = field(s, s->raid_class, "eqpz", "IGameMasterData");
+    s->raid_master = field(s, s->raid_class, "eqrv", "IGameMasterData");
     s->event_class = klass(s, "holo-protos.dll", "Holoholo.Rpc", "BattleEventProto");
     void *types = find_nested(s, s->event_class, "Types");
     s->attack_class = find_nested(s, types, "Attack");
