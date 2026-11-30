@@ -330,7 +330,7 @@ final class NativeSettings {
         c.flags = NativeSessionWire.CATCH;
         String[] keys = {"fastCatch", "skipIntro", "autoRocket", "tapTeleport", "throwAssist", "aimAssist", "autoRaid", "encounterInfo"};
         int[] bits = {NativeSessionWire.ENH_FAST, NativeSessionWire.ENH_INTRO, NativeSessionWire.ENH_ROCKET, NativeSessionWire.ENH_TELEPORT, NativeSessionWire.ENH_THROW, NativeSessionWire.ENH_AIM, NativeSessionWire.ENH_RAID, NativeSessionWire.ENH_INFO};
-        boolean[] defaults = {true, true, false, false, true, true, false, true};
+        boolean[] defaults = {true, true, false, false, true, true, true, true};
         for (int i = 0; i < keys.length; i++)
             if (prefs.getBoolean("enh." + keys[i], defaults[i])) c.flags |= bits[i];
         if (prefs.getBoolean("enh.curve", true)) c.flags |= NativeSessionWire.CURVE;
@@ -338,9 +338,9 @@ final class NativeSettings {
             c.berries = integers(prefs.getString("enh.berriesOrder", "701,705,703"));
             if (c.berries.length > 0) c.flags |= NativeSessionWire.BERRIES;
         }
-        String[] tools = {"fixLocation", "hideTrainerName", "showIvNames", "skipScenes", "extendedManualTransfer", "fastGiftOpening", "autoOpenGifts", "autoSendGifts", "recommendedTeam"};
-        int[] flags = {NativeSessionWire.FIX_LOCATION, NativeSessionWire.TRAINER_NAME, NativeSessionWire.IV_NAMES, NativeSessionWire.SCENES, NativeSessionWire.MANUAL_TRANSFER, NativeSessionWire.FAST_GIFTS, NativeSessionWire.AUTO_OPEN_GIFTS, NativeSessionWire.AUTO_SEND_GIFTS, NativeSessionWire.RECOMMENDED_TEAM};
-        boolean[] fallback = {prefs.getBoolean("fixLocation", false), true, true, true, false, true, false, false, true};
+        String[] tools = {"fixLocation", "hideTrainerName", "showIvNames", "skipScenes", "extendedManualTransfer", "fastGiftOpening", "autoOpenGifts", "autoSendGifts", "recommendedTeam", "healRaidTeam"};
+        int[] flags = {NativeSessionWire.FIX_LOCATION, NativeSessionWire.TRAINER_NAME, NativeSessionWire.IV_NAMES, NativeSessionWire.SCENES, NativeSessionWire.MANUAL_TRANSFER, NativeSessionWire.FAST_GIFTS, NativeSessionWire.AUTO_OPEN_GIFTS, NativeSessionWire.AUTO_SEND_GIFTS, NativeSessionWire.RECOMMENDED_TEAM, NativeSessionWire.ENH_RAID_HEAL};
+        boolean[] fallback = {prefs.getBoolean("fixLocation", false), true, true, true, false, true, false, false, true, true};
         for (int i = 0; i < tools.length; i++)
             if (prefs.getBoolean("enh." + tools[i], fallback[i])) c.flags |= flags[i];
         if (prefs.getBoolean("enh.removeBuddy", false)) c.flags |= NativeSessionWire.REMOVE_BUDDY;
