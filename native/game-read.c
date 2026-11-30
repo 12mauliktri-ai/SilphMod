@@ -336,8 +336,11 @@ int silph_game_read_poll(void *memory, void *map, bool inventory, SilphGameSnaps
             }
         }
         if (!pokemon.reference.serial) {
-            /* wild-Pokemon dictionary not identified yet: retry next frame */
+            /* no wild Pokemon in range yet: keep the account identity so the
+               session does not see a spurious mismatch, then retry next frame */
             release(s, &stops.reference);
+            output->account_hi = s->account_hi;
+            output->account_lo = s->account_lo;
             output->samples = ++s->samples;
             return 0;
         }
