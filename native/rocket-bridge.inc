@@ -149,7 +149,7 @@ int silph_rocket_invoke(void *memory, const SilphSchedulePermit *permit, uint32_
                                        "CombatPokemonPartyWidget")))
             status = SILPH_MANAGED_CONTRACT;
         SilphReadValue service = {0}, league = {0}, scroll = {0}, page = {0}, party = {0};
-        const char *fields[] = {"dnve", "dnvs", "dynoScrollRect"};
+        const char *fields[] = {"dynoScrollRect", "dnve", "dnvs"};
         SilphReadValue *values[] = {&service, &league, &scroll};
         for (unsigned i = 0; !status && i < 3; i++) {
             int lookup = 0;
