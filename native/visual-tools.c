@@ -728,7 +728,7 @@ static void setup_trainer(Visual *s, uint32_t offset) {
                         "get_PlayerHud", "Niantic.Holoholo.Map.UI.IPlayerHudGuiController", NULL);
     const void *methods[] = {method(s, s->hud, "Initialize", "System.Void", NULL),
                              method(s, s->hud, "SetVisible", "System.Void", "System.Boolean"),
-                             method(s, s->hud, "coov", "System.Void",
+                             method(s, s->hud, "cnyy", "System.Void",
                                     "Niantic.Holoholo.PlayerInfo"),
                              method(s, s->profile, "Reinitialize", "System.Void", NULL),
                              method(s, s->friends, "SetI18NText", "System.Void", NULL)};

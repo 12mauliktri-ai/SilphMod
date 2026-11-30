@@ -17,6 +17,7 @@ typedef struct {
     uint64_t samples, account_hi, account_lo;
     SilphGameSnapshot previous;
     unsigned opened, stage, snapshot_ready, compact;
+    char wild_field[8], stop_field[8];
 } GameRead;
 
 size_t silph_game_read_size(void) { return sizeof(GameRead); }
@@ -310,7 +311,7 @@ int silph_game_read_poll(void *memory, void *map, bool inventory, SilphGameSnaps
     SilphReadValue pokemon = {0}, stops = {0};
     if (!status) {
         s->stage = 38;
-        static const char *const fields[] = {"enek", "enej", "enei", "eneh"};
+        static const char *const fields[] = {"emin", "emio", "emip", "emiq", "emir"};
         for (unsigned i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
             SilphReadValue field = {0};
             if (silph_read_field(s->read, s->directory, fields[i], SILPH_READ_REFERENCE, &field)) {
@@ -328,8 +329,14 @@ int silph_game_read_poll(void *memory, void *map, bool inventory, SilphGameSnaps
                                 fields[i], count, counted, has_first, wild, fort);
             release(s, &first);
             if (!counted && count > 0) {
-                if (wild && !pokemon.reference.serial) pokemon.reference = field.reference;
-                else if (fort && !stops.reference.serial) stops.reference = field.reference;
+                if (wild && !pokemon.reference.serial) {
+                    pokemon.reference = field.reference;
+                    memcpy(s->wild_field, fields[i], strlen(fields[i]) + 1);
+                }
+                else if (fort && !stops.reference.serial) {
+                    stops.reference = field.reference;
+                    memcpy(s->stop_field, fields[i], strlen(fields[i]) + 1);
+                }
                 else release(s, &field.reference);
             } else {
                 release(s, &field.reference);
@@ -470,7 +477,9 @@ read_stop(void *memory, double maximum, uint32_t incident_type, SilphStopPredica
     int status = player_location(s, &lat, &lon);
     SilphReadValue dictionary = {0}, values = {0}, iterator = {0}, current = {0}, value = {0};
     if (!status)
-        status = silph_read_field(s->read, s->directory, "enej", SILPH_READ_REFERENCE, &dictionary);
+        status = silph_read_field(s->read, s->directory,
+                               s->stop_field[0] ? s->stop_field : "emir",
+                               SILPH_READ_REFERENCE, &dictionary);
     if (!status)
         status = silph_read_call(s->read, dictionary.reference, "get_Values", SILPH_READ_REFERENCE,
                                  NULL, 0, &values);
@@ -624,7 +633,9 @@ silph_game_read_select(void *memory, double maximum, SilphPokemonPredicate accep
     int status = player_location(s, &lat, &lon);
     SilphReadValue dictionary = {0}, collection = {0}, iterator = {0}, current = {0}, value = {0};
     if (!status)
-        status = silph_read_field(s->read, s->directory, "enek", SILPH_READ_REFERENCE, &dictionary);
+        status = silph_read_field(s->read, s->directory,
+                               s->wild_field[0] ? s->wild_field : "emin",
+                               SILPH_READ_REFERENCE, &dictionary);
     if (!status)
         status = silph_read_call(s->read, dictionary.reference, "get_Values", SILPH_READ_REFERENCE,
                                  NULL, 0, &collection);
@@ -863,7 +874,9 @@ int silph_game_read_place(void *memory, const char *fort, SilphManagedRef *out) 
         return SILPH_MANAGED_ARGUMENT;
     memset(out, 0, sizeof(*out));
     SilphReadValue dictionary = {0}, values = {0}, iterator = {0}, current = {0}, v = {0};
-    int status = silph_read_field(s->read, s->directory, "enej", SILPH_READ_REFERENCE, &dictionary);
+    int status = silph_read_field(s->read, s->directory,
+                               s->stop_field[0] ? s->stop_field : "emir",
+                               SILPH_READ_REFERENCE, &dictionary);
     if (!status)
         status = silph_read_call(s->read, dictionary.reference, "get_Values", SILPH_READ_REFERENCE,
                                  NULL, 0, &values);
@@ -913,7 +926,9 @@ int silph_game_read_map_count(void *memory, uint32_t *output) {
     GameRead *s = memory;
     if (!s || !s->opened || !output)return SILPH_MANAGED_ARGUMENT;
     SilphReadValue dictionary = {0};
-    int status = silph_read_field(s->read, s->directory, "enek", SILPH_READ_REFERENCE, &dictionary);
+    int status = silph_read_field(s->read, s->directory,
+                               s->wild_field[0] ? s->wild_field : "emin",
+                               SILPH_READ_REFERENCE, &dictionary);
     if (!status)status = scalar(s, dictionary.reference, "get_Count", output);
     int freed = release(s, &dictionary.reference);
     return status ? status : freed;

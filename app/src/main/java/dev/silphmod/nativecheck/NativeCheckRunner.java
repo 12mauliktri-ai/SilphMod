@@ -44,7 +44,7 @@ final class NativeCheckRunner {
         }
     }
 
-     static final String GAME = "com.nianticlabs.pokemongo", GAME_SHA = "af1dd6bbadfe57c70f0d9d8821bfdcb3da3c8c609af7798ea1cddc40a7183f20";
+     static final String GAME = "com.nianticlabs.pokemongo", GAME_SHA = "d34256b45a235869f4459a8f2a468025ea22b071ee4ae976aad2dbb695f0b833";
 
     static final class Result {
         final String reason;
@@ -546,8 +546,8 @@ final class NativeCheckRunner {
         startupStage = "game_profile";
         settings.config(mode, readonly);
         PackageInfo info = context.getPackageManager().getPackageInfo(GAME, 0);
-        if (!"0.437.0".equals(info.versionName))
-            throw new IOException("Pokémon GO 0.437.0 required");
+        if (!"0.439.0".equals(info.versionName))
+            throw new IOException("Pokémon GO 0.439.0 required");
         for (String other : new String[]{"dev.silphmod.nativetest", "dev.silphmod.nativecheck"}) {
             if (other.equals(BuildConfig.APPLICATION_ID)) continue;
             String services = command("dumpsys activity services " + other, 8000);
