@@ -220,6 +220,39 @@ static int candidates(GameRead *s, SilphManagedRef dictionary, SilphGameSnapshot
     return status ? status : disposed ? disposed : a ? a : b ? b : c;
 }
 
+static int read_text(GameRead *s, SilphManagedRef owner, const char *name, char *output, uint32_t capacity);
+static bool first_reference(GameRead *s, SilphManagedRef dictionary, SilphManagedRef *output) {
+    SilphReadValue values = {0}, iterator = {0}, current = {0}, moved = {0};
+    bool ok = false;
+    if (!silph_read_call(s->read, dictionary, "get_Values", SILPH_READ_REFERENCE, NULL, 0, &values)) {
+        if (!silph_read_call(s->read, values.reference, "GetEnumerator", SILPH_READ_BOXED, NULL, 0,
+                             &iterator)) {
+            if (!silph_read_call(s->read, iterator.reference, "MoveNext", SILPH_READ_BOOL, NULL, 0,
+                                 &moved) && moved.bits) {
+                if (!silph_read_call(s->read, iterator.reference, "get_Current",
+                                     SILPH_READ_REFERENCE, NULL, 0, &current)) {
+                    *output = current.reference;
+                    ok = true;
+                }
+            }
+            release(s, &iterator.reference);
+        }
+        release(s, &values.reference);
+    }
+    if (!ok) release(s, &current.reference);
+    return ok;
+}
+
+static bool answers_u64(GameRead *s, SilphManagedRef object, const char *name) {
+    SilphReadValue value = {0};
+    return !silph_read_call(s->read, object, name, SILPH_READ_U64, NULL, 0, &value);
+}
+
+static bool answers_text(GameRead *s, SilphManagedRef object, const char *name) {
+    char buffer[8];
+    return !read_text(s, object, name, buffer, sizeof(buffer));
+}
+
 int silph_game_read_poll(void *memory, void *map, bool inventory, SilphGameSnapshot *output) {
     GameRead *s = memory;
     if (!s || !s->opened || !map || !output)return SILPH_MANAGED_ARGUMENT;
@@ -268,11 +301,35 @@ int silph_game_read_poll(void *memory, void *map, bool inventory, SilphGameSnaps
     SilphReadValue pokemon = {0}, stops = {0};
     if (!status) {
         s->stage = 38;
-        status = silph_read_field(s->read, s->directory, "emlh", SILPH_READ_REFERENCE, &pokemon);
+        static const char *const fields[] = {"eneh", "enei", "enej", "enek"};
+        for (unsigned i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
+            SilphReadValue field = {0};
+            if (silph_read_field(s->read, s->directory, fields[i], SILPH_READ_REFERENCE, &field)) {
+                __android_log_print(ANDROID_LOG_INFO, "SilphFarmer", "directory %s absent", fields[i]);
+                continue;
+            }
+            uint32_t count = 0;
+            int counted = scalar(s, field.reference, "get_Count", &count);
+            SilphManagedRef first = {0};
+            bool has_first = !counted && count > 0 && first_reference(s, field.reference, &first);
+            bool wild = has_first && answers_u64(s, first, "get_EncounterId");
+            bool fort = has_first && !wild && answers_text(s, first, "get_Id");
+            __android_log_print(ANDROID_LOG_INFO, "SilphFarmer",
+                                "directory %s count=%u counted=%d first=%d wild=%d fort=%d",
+                                fields[i], count, counted, has_first, wild, fort);
+            release(s, &first);
+            if (!counted && count > 0) {
+                if (wild && !pokemon.serial) pokemon = field.reference;
+                else if (fort && !stops.serial) stops = field.reference;
+                else release(s, &field.reference);
+            } else {
+                release(s, &field.reference);
+            }
+        }
+        if (!pokemon.serial || !stops.serial) status = SILPH_MANAGED_CONTRACT;
     }
     if (!status) {
         s->stage = 39;
-        status = silph_read_field(s->read, s->directory, "emle", SILPH_READ_REFERENCE, &stops);
     }
     if (!status)status = scalar(s, pokemon.reference, "get_Count", &output->map_pokemon);
     if (!status)status = scalar(s, stops.reference, "get_Count", &output->map_stops);
