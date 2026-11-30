@@ -677,6 +677,8 @@ static int battle_view(Rocket *s, RocketBattleView *out, uint32_t *status) {
     if (!r)r = callref(s, roster, "get_Values", &values);
     SilphReadValue v = {0};
     if (!r)r = silph_read_call(s->read, values, "GetEnumerator", SILPH_READ_BOXED, NULL, 0, &v);
+    if (r == SILPH_MANAGED_CONTRACT)
+        r = silph_read_call(s->read, values, "GetEnumerator", SILPH_READ_REFERENCE, NULL, 0, &v);
     iterator = v.reference;
     unsigned count = 0;
     for (; !r && count < 3; count++) {
