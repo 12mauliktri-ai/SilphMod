@@ -51,7 +51,7 @@ int silph_rocket_invoke(void *memory, const SilphSchedulePermit *permit, uint32_
         uint64_t encounter=0;const void *id=status?NULL:find_field(s,s->base.object_get_class(cached),"EncounterId",NULL,NULL,&status);
         if(!status&&!matches_kind(s,s->api.field_get_type(id),SILPH_READ_U64))status=SILPH_MANAGED_CONTRACT;
         if(!status){s->api.field_get_value(cached,id,&encounter);if(encounter!=args[0].value.bits)status=SILPH_MANAGED_STALE;}
-        if(!status)status=call_internal(s,receiver,NULL,"bert",SILPH_READ_VOID,&args[1],1,out,permit);
+        if(!status)status=call_internal(s,receiver,NULL,"bgyy",SILPH_READ_VOID,&args[1],1,out,permit);
         return leave_read(s,status);
     }
 #endif
