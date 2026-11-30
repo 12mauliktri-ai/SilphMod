@@ -535,9 +535,13 @@ call_internal(Read *state, SilphManagedRef ref, void *static_class, const char *
         }
     }
     if (!status && !found) {
+        const char *owner = "-";
+#if defined(SILPH_PILOT_COMBINED) && defined(SILPH_PILOT_SERVICE)
+        owner = actual_class ? state->api.class_get_name(actual_class) : "-";
+#endif
         __android_log_print(ANDROID_LOG_INFO, "SilphFarmer",
-                            "method not found name=%s args=%u kind=%u", name ? name : "-",
-                            (unsigned) count, (unsigned) kind);
+                            "method not found %s.%s args=%u kind=%u", owner ? owner : "-",
+                            name ? name : "-", (unsigned) count, (unsigned) kind);
         status = silph_contract_at(__LINE__);
     }
 #if defined(SILPH_PILOT_COMBINED) && defined(SILPH_PILOT_SERVICE)
