@@ -787,8 +787,8 @@ static void raid_open(Enhancer *s) {
     s->raid_class = klass(s, assembly, space, "RaidBattleVNextState");
     s->director_class = klass(s, assembly, space, "BattleDirector");
     s->raid_manager_class = klass(s, assembly, space, "RaidBattlePokemonManager");
-    s->raid_director = field(s, s->raid_class, "eqqh", "Niantic.Holoholo.VNext.IBattleDirector");
-    s->raid_manager = field(s, s->raid_class, "eqpl",
+    s->raid_director = field(s, s->raid_class, "erlq", "Niantic.Holoholo.VNext.IBattleDirector");
+    s->raid_manager = field(s, s->raid_class, "erkt",
                             "Niantic.Holoholo.VNext.IRaidBattlePokemonManager");
     s->raid_master = field(s, s->raid_class, "eqpz", "IGameMasterData");
     s->event_class = klass(s, "holo-protos.dll", "Holoholo.Rpc", "BattleEventProto");
