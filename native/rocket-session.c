@@ -955,8 +955,14 @@ static int finish_encounter(Rocket *s, const SilphSchedulePermit *permit, uint32
         SilphReadArgument args[] = {{.kind=SILPH_READ_U64, .value.bits=s->metrics.encounter},
                                     {.kind=SILPH_READ_ENUM32, .value.bits=reason}};
         if (!r)r = action(s, permit, RK_REWARD_COMPLETE, s->incident, args, 2);
+        int dismissed = 0;
         if (!r && s->reward_gui.serial)
-            r = action(s, permit, RK_REWARD_DISMISS, s->reward_gui, NULL, 0);
+            dismissed = action(s, permit, RK_REWARD_DISMISS, s->reward_gui, NULL, 0);
+        if (!r && !dismissed && s->gui.serial)
+            dismissed = action(s, permit, RK_RESOLVE, s->gui, NULL, 0);
+        __android_log_print(ANDROID_LOG_INFO, "SilphRocket",
+                            "headless finish rewardGui=%llu resolve=%d",
+                            (unsigned long long) s->reward_gui.serial, dismissed);
         if (!r) {
             s->headless = 0;
             s->metrics.stage = RS_HEAL;
