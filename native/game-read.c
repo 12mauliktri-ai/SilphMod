@@ -1,4 +1,5 @@
 #include "game-read.h"
+#include <android/log.h>
 #include <string.h>
 #include <math.h>
 
@@ -319,14 +320,20 @@ int silph_game_read_poll(void *memory, void *map, bool inventory, SilphGameSnaps
                                 fields[i], count, counted, has_first, wild, fort);
             release(s, &first);
             if (!counted && count > 0) {
-                if (wild && !pokemon.serial) pokemon = field.reference;
-                else if (fort && !stops.serial) stops = field.reference;
+                if (wild && !pokemon.reference.serial) pokemon.reference = field.reference;
+                else if (fort && !stops.reference.serial) stops.reference = field.reference;
                 else release(s, &field.reference);
             } else {
                 release(s, &field.reference);
             }
         }
-        if (!pokemon.serial || !stops.serial) status = SILPH_MANAGED_CONTRACT;
+        if (!pokemon.reference.serial || !stops.reference.serial) {
+        /* map not populated yet: report an empty snapshot and retry next frame */
+        release(s, &pokemon.reference);
+        release(s, &stops.reference);
+        output->samples = ++s->samples;
+        return 0;
+    }
     }
     if (!status) {
         s->stage = 39;
