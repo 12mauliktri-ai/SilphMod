@@ -249,9 +249,11 @@ static bool answers_u64(GameRead *s, SilphManagedRef object, const char *name) {
     return !silph_read_call(s->read, object, name, SILPH_READ_U64, NULL, 0, &value);
 }
 
-static bool answers_text(GameRead *s, SilphManagedRef object, const char *name) {
-    char buffer[8];
-    return !read_text(s, object, name, buffer, sizeof(buffer));
+static bool answers_boxed(GameRead *s, SilphManagedRef object, const char *name) {
+    SilphReadValue value = {0};
+    int status = silph_read_call(s->read, object, name, SILPH_READ_BOXED, NULL, 0, &value);
+    int freed = status ? status : release(s, &value.reference);
+    return !status && !freed;
 }
 
 int silph_game_read_poll(void *memory, void *map, bool inventory, SilphGameSnapshot *output) {
@@ -302,7 +304,7 @@ int silph_game_read_poll(void *memory, void *map, bool inventory, SilphGameSnaps
     SilphReadValue pokemon = {0}, stops = {0};
     if (!status) {
         s->stage = 38;
-        static const char *const fields[] = {"eneh", "enei", "enej", "enek"};
+        static const char *const fields[] = {"enek", "eneh", "enei", "enej"};
         for (unsigned i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
             SilphReadValue field = {0};
             if (silph_read_field(s->read, s->directory, fields[i], SILPH_READ_REFERENCE, &field)) {
@@ -314,7 +316,7 @@ int silph_game_read_poll(void *memory, void *map, bool inventory, SilphGameSnaps
             SilphManagedRef first = {0};
             bool has_first = !counted && count > 0 && first_reference(s, field.reference, &first);
             bool wild = has_first && answers_u64(s, first, "get_EncounterId");
-            bool fort = has_first && !wild && answers_text(s, first, "get_Id");
+            bool fort = has_first && !wild && answers_boxed(s, first, "get_Location");
             __android_log_print(ANDROID_LOG_INFO, "SilphFarmer",
                                 "directory %s count=%u counted=%d first=%d wild=%d fort=%d",
                                 fields[i], count, counted, has_first, wild, fort);
@@ -327,19 +329,18 @@ int silph_game_read_poll(void *memory, void *map, bool inventory, SilphGameSnaps
                 release(s, &field.reference);
             }
         }
-        if (!pokemon.reference.serial || !stops.reference.serial) {
-        /* map not populated yet: report an empty snapshot and retry next frame */
-        release(s, &pokemon.reference);
-        release(s, &stops.reference);
-        output->samples = ++s->samples;
-        return 0;
-    }
+        if (!pokemon.reference.serial) {
+            /* wild-Pokemon dictionary not identified yet: retry next frame */
+            release(s, &stops.reference);
+            output->samples = ++s->samples;
+            return 0;
+        }
     }
     if (!status) {
         s->stage = 39;
     }
     if (!status)status = scalar(s, pokemon.reference, "get_Count", &output->map_pokemon);
-    if (!status)status = scalar(s, stops.reference, "get_Count", &output->map_stops);
+    if (!status && stops.reference.serial)status = scalar(s, stops.reference, "get_Count", &output->map_stops);
     if (!status && !s->compact)status = candidates(s, pokemon.reference, output);
     int a = release(s, &stops.reference), b = release(s, &pokemon.reference);
     if (!status)status = a ? a : b;
