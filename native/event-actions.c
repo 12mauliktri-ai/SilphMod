@@ -1,4 +1,10 @@
 #include "event-actions.h"
+
+#include <android/log.h>
+static int silph_contract_at(int line) {
+    __android_log_print(ANDROID_LOG_INFO, "SilphFarmer", "contract at %s:%d", __FILE__, line);
+    return SILPH_MANAGED_CONTRACT;
+}
 #include <string.h>
 #include <android/log.h>
 
@@ -16,38 +22,38 @@ int silph_event_decode(const uint8_t *p, SilphEventPolicy *out) {
     memset(out, 0, sizeof(*out));
     if (p[0] != 0xe7 || p[1] != 1 || p[2] > SILPH_EVENT_CATCH_ALL || p[3] || p[8] < 1 || p[8] > 4 ||
         p[13] > 5)
-        return SILPH_MANAGED_CONTRACT;
+        return silph_contract_at(__LINE__);
     out->enabled = 1;
     out->filters = p[2];
     out->selected =
             (uint32_t) p[4] | (uint32_t) p[5] << 8 | (uint32_t) p[6] << 16 | (uint32_t) p[7] << 24;
-    if (out->selected & ~SILPH_EVENT_ALL)return SILPH_MANAGED_CONTRACT;
+    if (out->selected & ~SILPH_EVENT_ALL)return silph_contract_at(__LINE__);
     out->ball_count = p[8];
     out->berry_count = p[13];
     for (unsigned i = 0; i < 4; i++) {
         uint32_t id = p[9 + i];
         if (i >= out->ball_count) {
-            if (id)return SILPH_MANAGED_CONTRACT;
+            if (id)return silph_contract_at(__LINE__);
             continue;
         }
-        if (id != 1 && id != 2 && id != 3 && id != 7)return SILPH_MANAGED_CONTRACT;
-        for (unsigned j = 0; j < i; j++)if (id == out->balls[j])return SILPH_MANAGED_CONTRACT;
+        if (id != 1 && id != 2 && id != 3 && id != 7)return silph_contract_at(__LINE__);
+        for (unsigned j = 0; j < i; j++)if (id == out->balls[j])return silph_contract_at(__LINE__);
         out->balls[i] = id;
     }
     const uint32_t berries[] = {701, 703, 705, 706, 708};
     for (unsigned i = 0; i < 5; i++) {
         uint32_t code = p[14 + i];
         if (i >= out->berry_count) {
-            if (code)return SILPH_MANAGED_CONTRACT;
+            if (code)return silph_contract_at(__LINE__);
             continue;
         }
-        if (code < 1 || code > 5)return SILPH_MANAGED_CONTRACT;
+        if (code < 1 || code > 5)return silph_contract_at(__LINE__);
         out->berries[i] = berries[code - 1];
         for (unsigned j = 0; j < i; j++)
             if (out->berries[j] == out->berries[i])
-                return SILPH_MANAGED_CONTRACT;
+                return silph_contract_at(__LINE__);
     }
-    for (unsigned i = 19; i < SILPH_EVENT_BYTES; i++)if (p[i])return SILPH_MANAGED_CONTRACT;
+    for (unsigned i = 19; i < SILPH_EVENT_BYTES; i++)if (p[i])return silph_contract_at(__LINE__);
     return 0;
 }
 
@@ -188,7 +194,7 @@ int silph_event_filter(void *read, void *managed, SilphManagedRef target,
     if (!r)r = silph_read_field(read, display.reference, "Shiny", SILPH_READ_BOOL, &value);
     shiny = (uint32_t) value.bits;
     int accept = silph_event_accept(policy->filters, iv[0], iv[1], iv[2], shiny);
-    if (!r && accept < 0)r = SILPH_MANAGED_CONTRACT;
+    if (!r && accept < 0)r = silph_contract_at(__LINE__);
     if (!r)*accepted = accept != 0;
     if (!r)
         __android_log_print(ANDROID_LOG_INFO, "SilphEvent",
