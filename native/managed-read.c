@@ -259,6 +259,12 @@ static int accept_reference(Read *state, const void *type, void *object, SilphRe
         (!expected || !actual || !state->api.class_is_assignable_from(expected, actual)))
         status = silph_contract_at(__LINE__);
     if (status) {
+        const char *want = expected ? state->api.class_get_name(expected) : NULL;
+        const char *got = actual ? state->api.class_get_name(actual) : NULL;
+        __android_log_print(ANDROID_LOG_INFO, "SilphFarmer",
+                            "accept failed status=%d want=%s got=%s held=%d object=%d",
+                            status, want ? want : "-", got ? got : "-", held != NULL,
+                            object != NULL);
         silph_managed_release(state->managed, output->reference);
         clear_value(output);
     }

@@ -159,6 +159,8 @@ int silph_rocket_invoke(void *memory, const SilphSchedulePermit *permit, uint32_
             void *v = NULL;
             s->api.field_get_value(object, field, &v);
             status = accept_reference(s, s->api.field_get_type(field), v, values[i]);
+            __android_log_print(ANDROID_LOG_INFO, "SilphRocket",
+                                "party field %s value=%d status=%d", fields[i], v != NULL, status);
             if (!status && i != 1 && !values[i]->reference.serial)status = SILPH_MANAGED_NOT_READY;
         }
         if (!status)
