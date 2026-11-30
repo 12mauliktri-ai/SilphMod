@@ -548,7 +548,7 @@ static int execute(void *unused, const SilphScheduleJob *job, const SilphSchedul
             if(gift_state){int opened=silph_gift_open(gift_state,silph_gift_size(),read_state,managed_state,game_state,&identity,session_config.flags);if(opened)gift_metrics.error=(uint32_t)opened;}}
         if(gift_state){uint64_t begin=now_ns();int gifts=silph_gift_tick(gift_state,permit,&snapshot,begin,&gift_metrics);uint64_t spent=now_ns()-begin;
             atomic_fetch_add(&progress[PILOT_AUTO_GIFT_NS],spent);if(spent>atomic_load(&progress[PILOT_AUTO_GIFT_MAX_NS]))atomic_store(&progress[PILOT_AUTO_GIFT_MAX_NS],spent);
-            if(gifts==SILPH_MANAGED_STALE){atomic_store(&progress[PILOT_ERROR],2000+gifts);return 1;}}
+            if(gifts==SILPH_MANAGED_STALE){__android_log_print(ANDROID_LOG_INFO,"SilphFarmer","gift tick stale; skipped this frame");gift_metrics.error=(uint32_t)gifts;}}
         atomic_store(&progress[PILOT_AUTO_GIFT_STATE],gift_metrics.state);atomic_store(&progress[PILOT_AUTO_GIFT_ERROR],gift_metrics.error);
         atomic_store(&progress[PILOT_AUTO_GIFT_OPERATION],gift_metrics.operation);atomic_store(&progress[PILOT_AUTO_GIFT_RESULT],gift_metrics.result);
         atomic_store(&progress[PILOT_AUTO_GIFT_OPENED],gift_metrics.opened);atomic_store(&progress[PILOT_AUTO_GIFT_SENT],gift_metrics.sent);

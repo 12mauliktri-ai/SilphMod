@@ -310,7 +310,7 @@ int silph_game_read_poll(void *memory, void *map, bool inventory, SilphGameSnaps
     SilphReadValue pokemon = {0}, stops = {0};
     if (!status) {
         s->stage = 38;
-        static const char *const fields[] = {"enek", "eneh", "enei", "enej"};
+        static const char *const fields[] = {"enek", "enej", "enei", "eneh"};
         for (unsigned i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
             SilphReadValue field = {0};
             if (silph_read_field(s->read, s->directory, fields[i], SILPH_READ_REFERENCE, &field)) {
