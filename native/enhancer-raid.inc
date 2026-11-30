@@ -94,18 +94,31 @@ static void *find_nested(Enhancer *s, void *k, const char *name) {
 }
 
 static void *typed_dictionary(Enhancer *s, void *master, const char *name) {
-    void *container = NULL;
-    const void *f = master ? s->api.field(s->base.object_get_class(master), "ctym") : NULL;
-    if (!f)return NULL;
-    s->api.get(master, f, &container);
-    if (!container)return NULL;
+    if (!master)return NULL;
     void *k = klass(s, "holo-protos.dll", "Holoholo.Rpc", name), *key = k ? s->api.type_object(
             s->base.class_get_type(k)) : NULL;
     if (!key)return NULL;
-    const char *arg[] = {"System.Type"};
-    const void *get = method(s, s->base.object_get_class(container), "get_Item", NULL, 1, arg);
-    void *args[] = {key}, *dictionary = NULL;
-    return invoke(s, get, container, args, &dictionary) ? dictionary : NULL;
+    static const char *const fields[] = {"ctym", "cvjr", "cvjs", "cvjt", "cvju", "cvjv", "cvjx",
+                                         "cvjy", "cvjz", "cvka", "cvkd", "cvkf", "cvkg", "cvkh",
+                                         "cvki", "cvkk", "cvkl", "cvkm"};
+    for (unsigned i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
+        void *container = NULL;
+        const void *f = s->api.field(s->base.object_get_class(master), fields[i]);
+        if (!f)continue;
+        s->api.get(master, f, &container);
+        if (!container)continue;
+        const char *arg[] = {"System.Type"};
+        const void *get = method(s, s->base.object_get_class(container), "get_Item", NULL, 1, arg);
+        if (!get)continue;
+        void *args[] = {key}, *dictionary = NULL;
+        if (!invoke(s, get, container, args, &dictionary) || !dictionary)continue;
+        __android_log_print(ANDROID_LOG_INFO, "SilphEnhancer",
+                            "settings dictionary found in %s for %s", fields[i], name);
+        return dictionary;
+    }
+    __android_log_print(ANDROID_LOG_WARN, "SilphEnhancer",
+                        "no settings dictionary holds %s", name);
+    return NULL;
 }
 
 static void move_cache(Enhancer *s, void *master) {
