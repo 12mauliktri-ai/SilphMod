@@ -741,12 +741,10 @@ public final class MainActivity extends Activity {
         toggle(battle, "AutoRocket", "enh.autoRocket", false);
         battle.addView(ui.text("Open a regular grunt to battle, catch its shadow Pokémon and heal the team", 14, ModeUi.MUTED));
         check(battle, "Use recommended team", "enh.recommendedTeam", true);
-        if (!BuildConfig.RAID_API_BASE.isBlank()) {
-            LinearLayout raid = ui.card("Raid assistance");
-            toggle(raid, "AutoRaid", "enh.autoRaid", false);
-            raid.addView(ui.text("Choose your team and start a normal raid. Attacks and charged-attack dodges are automatic.", 14, ModeUi.MUTED));
-            check(raid, "Heal raid team after battle", "enh.healRaidTeam", false);
-        }
+        LinearLayout raid = ui.card("Raid assistance");
+        toggle(raid, "AutoRaid", "enh.autoRaid", false);
+        raid.addView(ui.text("Choose your team and start a normal raid. Attacks and charged-attack dodges are automatic.", 14, ModeUi.MUTED));
+        check(raid, "Heal raid team after battle", "enh.healRaidTeam", false);
         LinearLayout transfers = ui.card("Transfers");
         CompoundButton transfer = toggle(transfers, "Transfer new catches", "enh.transfer", false);
         LinearLayout options = ui.column();
