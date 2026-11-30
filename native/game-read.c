@@ -467,7 +467,7 @@ read_stop(void *memory, double maximum, uint32_t incident_type, SilphStopPredica
     int status = player_location(s, &lat, &lon);
     SilphReadValue dictionary = {0}, values = {0}, iterator = {0}, current = {0}, value = {0};
     if (!status)
-        status = silph_read_field(s->read, s->directory, "emle", SILPH_READ_REFERENCE, &dictionary);
+        status = silph_read_field(s->read, s->directory, "enej", SILPH_READ_REFERENCE, &dictionary);
     if (!status)
         status = silph_read_call(s->read, dictionary.reference, "get_Values", SILPH_READ_REFERENCE,
                                  NULL, 0, &values);
@@ -860,7 +860,7 @@ int silph_game_read_place(void *memory, const char *fort, SilphManagedRef *out) 
         return SILPH_MANAGED_ARGUMENT;
     memset(out, 0, sizeof(*out));
     SilphReadValue dictionary = {0}, values = {0}, iterator = {0}, current = {0}, v = {0};
-    int status = silph_read_field(s->read, s->directory, "emle", SILPH_READ_REFERENCE, &dictionary);
+    int status = silph_read_field(s->read, s->directory, "enej", SILPH_READ_REFERENCE, &dictionary);
     if (!status)
         status = silph_read_call(s->read, dictionary.reference, "get_Values", SILPH_READ_REFERENCE,
                                  NULL, 0, &values);
