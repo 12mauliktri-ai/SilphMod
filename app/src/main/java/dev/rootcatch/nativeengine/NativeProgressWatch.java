@@ -26,7 +26,7 @@ public final class NativeProgressWatch {
             return WAIT;
         }
         activeWait += elapsed;
-        if (now - lastSnapshot < 65_000 || activeWait < 65_000) return WAIT;
+        if (now - lastSnapshot < 240_000 || activeWait < 240_000) return WAIT;
         return now - lastReply <= 5000 ? PROGRESS_STALLED : CHANNEL_STALLED;
     }
 

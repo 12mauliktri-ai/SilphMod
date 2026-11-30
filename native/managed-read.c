@@ -1,6 +1,12 @@
 #define _GNU_SOURCE
 
 #include "managed-read.h"
+
+#include <android/log.h>
+static int silph_contract_at(int line) {
+    __android_log_print(ANDROID_LOG_INFO, "SilphFarmer", "contract at %s:%d", __FILE__, line);
+    return SILPH_MANAGED_CONTRACT;
+}
 #include <stdatomic.h>
 #include <string.h>
 #include <sys/syscall.h>
@@ -236,7 +242,7 @@ int silph_read_is_type(void *memory, SilphManagedRef ref, const char *space, con
                                                                   : NULL;
     if (!status &&
         (!actual_space || !actual_name || strcmp(space, actual_space) || strcmp(name, actual_name)))
-        status = SILPH_MANAGED_CONTRACT;
+        status = silph_contract_at(__LINE__);
     return leave_read(state, status);
 }
 
@@ -251,7 +257,7 @@ static int accept_reference(Read *state, const void *type, void *object, SilphRe
                     held);
     if (!status &&
         (!expected || !actual || !state->api.class_is_assignable_from(expected, actual)))
-        status = SILPH_MANAGED_CONTRACT;
+        status = silph_contract_at(__LINE__);
     if (status) {
         silph_managed_release(state->managed, output->reference);
         clear_value(output);
@@ -277,7 +283,7 @@ find_field(Read *state, void *klass, const char *name, const char *space, const 
         void *iterator = NULL;
         for (unsigned count = 0;; count++) {
             if (count >= 2048) {
-                *status = SILPH_MANAGED_CONTRACT;
+                *status = silph_contract_at(__LINE__);
                 return NULL;
             }
             const void *field = state->api.class_get_fields(klass, &iterator);
@@ -299,18 +305,23 @@ find_field(Read *state, void *klass, const char *name, const char *space, const 
             }
             if (match) {
                 if (found) {
-                    *status = SILPH_MANAGED_CONTRACT;
+                    *status = silph_contract_at(__LINE__);
                     return NULL;
                 }
                 found = field;
             }
         }
         if (depth == 31 && state->api.class_get_parent(klass)) {
-            *status = SILPH_MANAGED_CONTRACT;
+            *status = silph_contract_at(__LINE__);
             return NULL;
         }
     }
-    if (!found)*status = SILPH_MANAGED_CONTRACT;
+    if (!found) {
+        __android_log_print(ANDROID_LOG_INFO, "SilphFarmer",
+                            "field not found name=%s space=%s type=%s", name ? name : "-",
+                            space ? space : "-", type ? type : "-");
+        *status = silph_contract_at(__LINE__);
+    }
 #if defined(SILPH_PILOT_COMBINED) && defined(SILPH_PILOT_SERVICE)
     if(found&&!*status&&cached)cache_put(cached,actual_class,name,0,0,found);
     if(found&&!*status&&typed){*typed=(ReadTypeCacheEntry){.klass=actual_class,.member=found};memcpy(typed->space,space,strlen(space)+1);memcpy(typed->name,type,strlen(type)+1);}
@@ -332,7 +343,7 @@ int silph_read_field(void *memory, SilphManagedRef ref, const char *name, uint32
     const void *field = status ? NULL : find_field(state, state->base.object_get_class(object),
                                                    name, NULL, NULL, &status);
     const void *type = field ? state->api.field_get_type(field) : NULL;
-    if (!status && !matches_kind(state, type, kind))status = SILPH_MANAGED_CONTRACT;
+    if (!status && !matches_kind(state, type, kind))status = silph_contract_at(__LINE__);
     if (!status) {
         if (kind == SILPH_READ_REFERENCE) {
             void *value = NULL;
@@ -341,7 +352,7 @@ int silph_read_field(void *memory, SilphManagedRef ref, const char *name, uint32
         }
         else {
             state->api.field_get_value(object, field, &output->bits);
-            if (kind == 2 && output->bits > 1)status = SILPH_MANAGED_CONTRACT;
+            if (kind == 2 && output->bits > 1)status = silph_contract_at(__LINE__);
         }
     }
     if (status)clear_value(output);
@@ -405,7 +416,7 @@ static int invoke_checked(Read *state, const void *found, void *object, uint32_t
     if (!found || count > 5 || state->base.method_get_param_count(found) != count
         || !matches_kind(state, state->base.method_get_return_type(found), kind) ||
         !arguments_match(state, found, args, count, permit != NULL || local_geometry(state, found)))
-        return SILPH_MANAGED_CONTRACT;
+        return silph_contract_at(__LINE__);
     if (!status) {
         void *parameters[5] = {0};
         uint64_t scalars[5] = {0};
@@ -415,7 +426,7 @@ static int invoke_checked(Read *state, const void *found, void *object, uint32_t
                                               &parameters[i]);
                 if (!status && args[i].kind == SILPH_READ_BOXED) {
                     parameters[i] = state->base.object_unbox(parameters[i]);
-                    if (!parameters[i])status = SILPH_MANAGED_CONTRACT;
+                    if (!parameters[i])status = silph_contract_at(__LINE__);
                 }
             } else {
                 scalars[i] = args[i].value.bits;
@@ -427,7 +438,7 @@ static int invoke_checked(Read *state, const void *found, void *object, uint32_t
         if (!status && object &&
             state->api.class_is_valuetype(state->api.method_get_class(found))) {
             instance = state->base.object_unbox(object);
-            if (!instance)status = SILPH_MANAGED_CONTRACT;
+            if (!instance)status = silph_contract_at(__LINE__);
         }
 #ifdef SILPH_ENABLE_ACTIONS
         if(!status&&permit&&!silph_schedule_permitted(permit,true))status=SILPH_MANAGED_STATE;
@@ -448,11 +459,11 @@ static int invoke_checked(Read *state, const void *found, void *object, uint32_t
                     __android_log_print(ANDROID_LOG_INFO,"SilphEvent","interaction exception type=%s message=%s",state->api.class_get_name(klass),text);
                 }
 #endif
-            } else if (kind == SILPH_READ_VOID) { if (result)status = SILPH_MANAGED_CONTRACT; }
+            } else if (kind == SILPH_READ_VOID) { if (result)status = silph_contract_at(__LINE__); }
             else if (kind == SILPH_READ_REFERENCE || kind == SILPH_READ_BOXED)
                 status = accept_reference(state, state->base.method_get_return_type(found), result,
                                           output);
-            else if (!result)status = SILPH_MANAGED_CONTRACT;
+            else if (!result)status = silph_contract_at(__LINE__);
             else {
                 SilphManagedRef held = {0};
                 status = silph_managed_retain(state->managed, result, false, &held);
@@ -462,12 +473,12 @@ static int invoke_checked(Read *state, const void *found, void *object, uint32_t
                     if (!status && state->base.object_get_class(value) !=
                                    state->api.class_from_type(
                                            state->base.method_get_return_type(found)))
-                        status = SILPH_MANAGED_CONTRACT;
+                        status = silph_contract_at(__LINE__);
                     void *scalar = status ? NULL : state->base.object_unbox(value);
-                    if (!status && !scalar)status = SILPH_MANAGED_CONTRACT;
+                    if (!status && !scalar)status = silph_contract_at(__LINE__);
                     if (!status) {
                         memcpy(&output->bits, scalar, scalar_bytes(kind));
-                        if (kind == 2 && output->bits > 1)status = SILPH_MANAGED_CONTRACT;
+                        if (kind == 2 && output->bits > 1)status = silph_contract_at(__LINE__);
                     }
                     int released = silph_managed_release(state->managed, held);
                     if (!status)status = released;
@@ -500,7 +511,7 @@ call_internal(Read *state, SilphManagedRef ref, void *static_class, const char *
         void *iterator = NULL;
         for (unsigned i = 0;; i++) {
             if (i >= 2048) {
-                status = SILPH_MANAGED_CONTRACT;
+                status = silph_contract_at(__LINE__);
                 break;
             }
             const void *method = state->base.class_get_methods(klass, &iterator);
@@ -517,13 +528,22 @@ call_internal(Read *state, SilphManagedRef ref, void *static_class, const char *
                                  permit != NULL || local_geometry(state, method)))
                 continue;
             if (found) {
-                status = SILPH_MANAGED_CONTRACT;
+                status = silph_contract_at(__LINE__);
                 break;
             }
             found = method;
         }
     }
-    if (!status && !found)status = SILPH_MANAGED_CONTRACT;
+    if (!status && !found) {
+        const char *owner = "-";
+#if defined(SILPH_PILOT_COMBINED) && defined(SILPH_PILOT_SERVICE)
+        owner = actual_class ? state->api.class_get_name(actual_class) : "-";
+#endif
+        __android_log_print(ANDROID_LOG_INFO, "SilphFarmer",
+                            "method not found %s.%s args=%u kind=%u", owner ? owner : "-",
+                            name ? name : "-", (unsigned) count, (unsigned) kind);
+        status = silph_contract_at(__LINE__);
+    }
 #if defined(SILPH_PILOT_COMBINED) && defined(SILPH_PILOT_SERVICE)
     if(!status&&cache_store&&found)cache_put(cached,actual_class,name,kind,static_class!=NULL,found);
 #endif
@@ -581,7 +601,11 @@ int silph_read_type_object(void *memory, const char *assembly, const char *space
     void *klass = lookup_class(state, assembly, space, name);
     const void *type = klass ? state->base.class_get_type(klass) : NULL;
     void *value = type ? state->api.type_get_object(type) : NULL;
-    if (!status && !value)status = SILPH_MANAGED_CONTRACT;
+    if (!status && !value) {
+        __android_log_print(ANDROID_LOG_INFO, "SilphFarmer", "type object missing %s.%s in %s",
+                            space ? space : "-", name ? name : "-", assembly ? assembly : "-");
+        status = silph_contract_at(__LINE__);
+    }
     if (!status)status = silph_managed_retain(state->managed, value, false, output);
     return leave_read(state, status);
 }
@@ -598,25 +622,25 @@ int silph_read_utf8(void *memory, SilphManagedRef ref, char *output, uint32_t ca
     status = silph_managed_target(state->managed, ref, &object);
     void *klass = status ? NULL : state->base.object_get_class(object);
     if (!status && state->base.type_get_type(state->base.class_get_type(klass)) != 14)
-        status = SILPH_MANAGED_CONTRACT;
+        status = silph_contract_at(__LINE__);
     int32_t count = status ? 0 : state->base.string_length(object);
     const uint16_t *text = status ? NULL : state->api.string_chars(object);
-    if (!status && (count < 0 || count > 2048 || !text))status = SILPH_MANAGED_CONTRACT;
+    if (!status && (count < 0 || count > 2048 || !text))status = silph_contract_at(__LINE__);
     uint32_t written = 0;
     for (int32_t i = 0; !status && i < count; i++) {
         uint32_t code = text[i];
         if (code >= 0xd800 && code <= 0xdbff) {
             if (i + 1 >= count || text[i + 1] < 0xdc00 || text[i + 1] > 0xdfff) {
-                status = SILPH_MANAGED_CONTRACT;
+                status = silph_contract_at(__LINE__);
                 break;
             }
             code = 0x10000 + ((code - 0xd800) << 10) + (text[++i] - 0xdc00);
         } else if (code >= 0xdc00 && code <= 0xdfff) {
-            status = SILPH_MANAGED_CONTRACT;
+            status = silph_contract_at(__LINE__);
             break;
         }
         if (!code) {
-            status = SILPH_MANAGED_CONTRACT;
+            status = silph_contract_at(__LINE__);
             break;
         }
         unsigned bytes = code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;

@@ -964,7 +964,7 @@ static void setup_scenes(Presentation *s) {
 #endif
     s->result_data_class = klass(s, "holo-game.dll", "Niantic.Holoholo.UI.Pokemon",
                                  "PokemonInfoData");
-    s->result_data = field(s, s->scenes[SCENE_POKEMON_RESULT].klass, "egix",
+    s->result_data = field(s, s->scenes[SCENE_POKEMON_RESULT].klass, "egbu",
                            "Niantic.Holoholo.UI.Pokemon.PokemonInfoData");
     s->result_confirm = field(s, s->result_data_class, "ShowConfirmButton", "System.Boolean");
     if (!s->result_data || !s->result_confirm)s->scenes[SCENE_POKEMON_RESULT].failed = 1;
@@ -999,7 +999,7 @@ static void setup_scenes(Presentation *s) {
     unsigned matches = 0;
     s->map_class = map;
     s->layer_class = klass(s, "holo-game-core.dll", "Niantic.Holoholo.NUI", "GuiLayerService");
-    s->map_layer = field(s, map, "eltp", "Niantic.Holoholo.NUI.IGuiLayerService");
+    s->map_layer = field(s, map, "elpw", "Niantic.Holoholo.NUI.IGuiLayerService");
     s->layer_top = method(s, s->layer_class, "TopGui", "Niantic.Holoholo.NUI.IGuiController", 0,
                           NULL);
     for (unsigned i = 0; map && i < 2048; i++) {
@@ -1024,7 +1024,7 @@ static void setup_gifts(Presentation *s) {
     s->wait = klass(s, "Zeppelin.dll", "Niantic.Zeppelin.Scheduler", "Wait");
     s->duration = field(s, s->gift, "giftOpenAnimationLength", "System.Single");
     s->gift_animator = field(s, s->gift, "guiAnimator", "UnityEngine.Animator");
-    s->stage_box = field(s, s->box_stage, "dlvn", "GiftBox");
+    s->stage_box = field(s, s->box_stage, "dnpg", "GiftBox");
     s->box_animator = field(s, s->box, "giftBoxAnimator", "UnityEngine.Animator");
     s->reward_animator = field(s, s->reward, "animator", "UnityEngine.Animator");
     s->wait_seconds = field(s, s->wait, "<SleepFor>k__BackingField", "System.Single");
@@ -1099,13 +1099,13 @@ static void setup_manual(Presentation *s) {
     s->selection_disabled = method(s, s->pokemon, "IsSelectionDisabled", "System.Boolean", 1,
                                    master);
     s->clone = method(s, s->pokemon, "Clone", "Holoholo.Rpc.PokemonProto", 0, NULL);
-    s->mode = field(s, s->multi, "ebum", "Niantic.Holoholo.UI.SelectMode");
+    s->mode = field(s, s->multi, "ebuu", "Niantic.Holoholo.UI.SelectMode");
     s->selected = field(s, s->list, "<SelectedPokemon>k__BackingField",
                         "System.Collections.Generic.List<Holoholo.Rpc.PokemonProto>");
     s->remote = field(s, s->list, "<IsRemoteTrade>k__BackingField", "System.Boolean");
-    const void *gate = method(s, s->multi, "cdcw", "System.Boolean", 1, mon), *send = method(s,
+    const void *gate = method(s, s->multi, "cdak", "System.Boolean", 1, mon), *send = method(s,
                                                                                              s->list,
-                                                                                             "cdbw",
+                                                                                             "ccyz",
                                                                                              "System.Void",
                                                                                              4,
                                                                                              batch);

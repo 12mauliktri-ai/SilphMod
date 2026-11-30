@@ -315,7 +315,7 @@ int silph_farmer_view_open(void *memory, size_t bytes, const SilphManagedApi *ba
     const void *entry = method(s, s->scheduler, "Update", 1), *gui_field = field(s,
                                                                                  s->base.object_get_class(
                                                                                          map),
-                                                                                 "eltp",
+                                                                                 "elpw",
                                                                                  "Niantic.Holoholo.NUI.IGuiLayerService");
     if (!s->scheduler || !s->pokemon || !s->items || !s->profile || !s->main_menu || !s->top ||
         !s->active || !s->visible || !entry || !gui_field)

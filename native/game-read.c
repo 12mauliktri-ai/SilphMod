@@ -1,4 +1,11 @@
 #include "game-read.h"
+
+#include <android/log.h>
+static int silph_contract_at(int line) {
+    __android_log_print(ANDROID_LOG_INFO, "SilphFarmer", "contract at %s:%d", __FILE__, line);
+    return SILPH_MANAGED_CONTRACT;
+}
+#include <android/log.h>
 #include <string.h>
 #include <math.h>
 
@@ -10,6 +17,7 @@ typedef struct {
     uint64_t samples, account_hi, account_lo;
     SilphGameSnapshot previous;
     unsigned opened, stage, snapshot_ready, compact;
+    char wild_field[8], stop_field[8];
 } GameRead;
 
 size_t silph_game_read_size(void) { return sizeof(GameRead); }
@@ -40,7 +48,7 @@ static int scalar(GameRead *s, SilphManagedRef ref, const char *name, uint32_t *
     int status = silph_read_call(s->read, ref, name, SILPH_READ_I32, NULL, 0, &value);
     int32_t count = 0;
     if (!status)memcpy(&count, &value.bits, 4);
-    if (!status && (count < 0 || count > 100000))status = SILPH_MANAGED_CONTRACT;
+    if (!status && (count < 0 || count > 100000))status = silph_contract_at(__LINE__);
     if (!status)*output = (uint32_t) count;
     return status;
 }
@@ -49,20 +57,20 @@ static int account(GameRead *state, char *output, size_t bytes) {
     SilphReadValue value;
     int status = silph_read_call(state->read, state->player, "get_PlayerId", SILPH_READ_REFERENCE,
                                  NULL, 0, &value);
-    if (!status && !value.reference.serial)status = SILPH_MANAGED_CONTRACT;
+    if (!status && !value.reference.serial)status = silph_contract_at(__LINE__);
     SilphReadValue size = {0};
     if (!status)
         status = silph_read_call(state->read, value.reference, "get_Length", SILPH_READ_I32, NULL,
                                  0, &size);
-    if (!status && (!size.bits || size.bits > 256))status = SILPH_MANAGED_CONTRACT;
+    if (!status && (!size.bits || size.bits > 256))status = silph_contract_at(__LINE__);
     uint32_t length = 0;
     if (!status)
         status = silph_read_utf8(state->read, value.reference, output, (uint32_t) bytes, &length);
-    if (!status && (!length || length > 1024))status = SILPH_MANAGED_CONTRACT;
+    if (!status && (!length || length > 1024))status = silph_contract_at(__LINE__);
     if (!status)
         for (uint32_t i = 0; i < length; i++)
             if ((unsigned char) output[i] <= 32 || output[i] == 127) {
-                status = SILPH_MANAGED_CONTRACT;
+                status = silph_contract_at(__LINE__);
                 break;
             }
     int freed = release(state, &value.reference);
@@ -124,7 +132,7 @@ int silph_game_read_open(void *memory, size_t bytes, void *read, const SilphMana
     }
     if (!status && (!s->container.serial || !s->player.serial || !s->pokemon_bag.serial ||
                     !s->item_bag.serial))
-        status = SILPH_MANAGED_CONTRACT;
+        status = silph_contract_at(__LINE__);
     if (!status) {
         s->stage = 15;
         status = silph_read_type_object(read, "holo-game.dll", "Niantic.Holoholo.Map",
@@ -137,7 +145,7 @@ int silph_game_read_open(void *memory, size_t bytes, void *read, const SilphMana
         status = silph_read_call(read, s->container, "TryResolve", SILPH_READ_REFERENCE, &arg, 1,
                                  &value);
         s->directory = value.reference;
-        if (!status && !s->directory.serial)status = SILPH_MANAGED_CONTRACT;
+        if (!status && !s->directory.serial)status = silph_contract_at(__LINE__);
     }
     if (!status) {
         s->stage = 17;
@@ -192,13 +200,13 @@ static int candidates(GameRead *s, SilphManagedRef dictionary, SilphGameSnapshot
                                      NULL, 0, &value);
         }
         uint64_t encounter = value.bits;
-        if (!status && !encounter)status = SILPH_MANAGED_CONTRACT;
+        if (!status && !encounter)status = silph_contract_at(__LINE__);
         uint32_t species = 0;
         if (!status) {
             s->stage = 46;
             status = scalar(s, current.reference, "get_PokemonId", &species);
         }
-        if (!status && !species)status = SILPH_MANAGED_CONTRACT;
+        if (!status && !species)status = silph_contract_at(__LINE__);
         if (!status) {
             if (!snapshot->candidates_read) {
                 snapshot->first_encounter = encounter;
@@ -218,6 +226,41 @@ static int candidates(GameRead *s, SilphManagedRef dictionary, SilphGameSnapshot
     int a = release(s, &current.reference), b = release(s, &iterator.reference), c = release(s,
                                                                                              &collection.reference);
     return status ? status : disposed ? disposed : a ? a : b ? b : c;
+}
+
+static int read_text(GameRead *s, SilphManagedRef owner, const char *name, char *output, uint32_t capacity);
+static bool first_reference(GameRead *s, SilphManagedRef dictionary, SilphManagedRef *output) {
+    SilphReadValue values = {0}, iterator = {0}, current = {0}, moved = {0};
+    bool ok = false;
+    if (!silph_read_call(s->read, dictionary, "get_Values", SILPH_READ_REFERENCE, NULL, 0, &values)) {
+        if (!silph_read_call(s->read, values.reference, "GetEnumerator", SILPH_READ_BOXED, NULL, 0,
+                             &iterator)) {
+            if (!silph_read_call(s->read, iterator.reference, "MoveNext", SILPH_READ_BOOL, NULL, 0,
+                                 &moved) && moved.bits) {
+                if (!silph_read_call(s->read, iterator.reference, "get_Current",
+                                     SILPH_READ_REFERENCE, NULL, 0, &current)) {
+                    *output = current.reference;
+                    ok = true;
+                }
+            }
+            release(s, &iterator.reference);
+        }
+        release(s, &values.reference);
+    }
+    if (!ok) release(s, &current.reference);
+    return ok;
+}
+
+static bool answers_u64(GameRead *s, SilphManagedRef object, const char *name) {
+    SilphReadValue value = {0};
+    return !silph_read_call(s->read, object, name, SILPH_READ_U64, NULL, 0, &value);
+}
+
+static bool answers_boxed(GameRead *s, SilphManagedRef object, const char *name) {
+    SilphReadValue value = {0};
+    int status = silph_read_call(s->read, object, name, SILPH_READ_BOXED, NULL, 0, &value);
+    int freed = status ? status : release(s, &value.reference);
+    return !status && !freed;
 }
 
 int silph_game_read_poll(void *memory, void *map, bool inventory, SilphGameSnapshot *output) {
@@ -262,20 +305,58 @@ int silph_game_read_poll(void *memory, void *map, bool inventory, SilphGameSnaps
                                  &value);
         int32_t count = 0;
         if (!status)memcpy(&count, &value.bits, 4);
-        if (!status && (count < 0 || count > 100000))status = SILPH_MANAGED_CONTRACT;
+        if (!status && (count < 0 || count > 100000))status = silph_contract_at(__LINE__);
         if (!status)output->items[i] = (uint32_t) count;
     }
     SilphReadValue pokemon = {0}, stops = {0};
     if (!status) {
         s->stage = 38;
-        status = silph_read_field(s->read, s->directory, "emlh", SILPH_READ_REFERENCE, &pokemon);
+        static const char *const fields[] = {"emin", "emio", "emip", "emiq", "emir"};
+        for (unsigned i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
+            SilphReadValue field = {0};
+            if (silph_read_field(s->read, s->directory, fields[i], SILPH_READ_REFERENCE, &field)) {
+                __android_log_print(ANDROID_LOG_INFO, "SilphFarmer", "directory %s absent", fields[i]);
+                continue;
+            }
+            uint32_t count = 0;
+            int counted = scalar(s, field.reference, "get_Count", &count);
+            SilphManagedRef first = {0};
+            bool has_first = !counted && count > 0 && first_reference(s, field.reference, &first);
+            bool wild = has_first && answers_u64(s, first, "get_EncounterId");
+            bool fort = has_first && !wild && answers_boxed(s, first, "get_Location");
+            __android_log_print(ANDROID_LOG_INFO, "SilphFarmer",
+                                "directory %s count=%u counted=%d first=%d wild=%d fort=%d",
+                                fields[i], count, counted, has_first, wild, fort);
+            release(s, &first);
+            if (!counted && count > 0) {
+                if (wild && !pokemon.reference.serial) {
+                    pokemon.reference = field.reference;
+                    memcpy(s->wild_field, fields[i], strlen(fields[i]) + 1);
+                }
+                else if (fort && !stops.reference.serial) {
+                    stops.reference = field.reference;
+                    memcpy(s->stop_field, fields[i], strlen(fields[i]) + 1);
+                }
+                else release(s, &field.reference);
+            } else {
+                release(s, &field.reference);
+            }
+        }
+        if (!pokemon.reference.serial) {
+            /* no wild Pokemon in range yet: keep the account identity so the
+               session does not see a spurious mismatch, then retry next frame */
+            release(s, &stops.reference);
+            output->account_hi = s->account_hi;
+            output->account_lo = s->account_lo;
+            output->samples = ++s->samples;
+            return 0;
+        }
     }
     if (!status) {
         s->stage = 39;
-        status = silph_read_field(s->read, s->directory, "emle", SILPH_READ_REFERENCE, &stops);
     }
     if (!status)status = scalar(s, pokemon.reference, "get_Count", &output->map_pokemon);
-    if (!status)status = scalar(s, stops.reference, "get_Count", &output->map_stops);
+    if (!status && stops.reference.serial)status = scalar(s, stops.reference, "get_Count", &output->map_stops);
     if (!status && !s->compact)status = candidates(s, pokemon.reference, output);
     int a = release(s, &stops.reference), b = release(s, &pokemon.reference);
     if (!status)status = a ? a : b;
@@ -312,7 +393,7 @@ static int location(GameRead *s, SilphManagedRef object, double *lat, double *lo
         memcpy(lat, &a.bits, 8);
         memcpy(lon, &b.bits, 8);
         if (!isfinite(*lat) || !isfinite(*lon) || fabs(*lat) > 90 || fabs(*lon) > 180)
-            status = SILPH_MANAGED_CONTRACT;
+            status = silph_contract_at(__LINE__);
     }
     int freed = release(s, &box.reference);
     return status ? status : freed;
@@ -356,7 +437,7 @@ read_text(GameRead *s, SilphManagedRef owner, const char *name, char *output, ui
     int status = silph_read_call(s->read, owner, name, SILPH_READ_REFERENCE, NULL, 0, &value);
     uint32_t length = 0;
     if (!status)status = silph_read_utf8(s->read, value.reference, output, capacity, &length);
-    if (!status && !length)status = SILPH_MANAGED_CONTRACT;
+    if (!status && !length)status = silph_contract_at(__LINE__);
     int freed = release(s, &value.reference);
     return status ? status : freed;
 }
@@ -378,7 +459,7 @@ int silph_game_read_item(void *memory, int32_t item, uint32_t *output) {
     SilphReadValue value = {0};
     int status = silph_read_call(s->read, s->item_bag, "GetItemCount", SILPH_READ_I32, &arg, 1,
                                  &value);
-    if (!status && value.bits > 100000)status = SILPH_MANAGED_CONTRACT;
+    if (!status && value.bits > 100000)status = silph_contract_at(__LINE__);
     if (!status)*output = (uint32_t) value.bits;
     return status;
 }
@@ -396,7 +477,9 @@ read_stop(void *memory, double maximum, uint32_t incident_type, SilphStopPredica
     int status = player_location(s, &lat, &lon);
     SilphReadValue dictionary = {0}, values = {0}, iterator = {0}, current = {0}, value = {0};
     if (!status)
-        status = silph_read_field(s->read, s->directory, "emle", SILPH_READ_REFERENCE, &dictionary);
+        status = silph_read_field(s->read, s->directory,
+                               s->stop_field[0] ? s->stop_field : "emir",
+                               SILPH_READ_REFERENCE, &dictionary);
     if (!status)
         status = silph_read_call(s->read, dictionary.reference, "get_Values", SILPH_READ_REFERENCE,
                                  NULL, 0, &values);
@@ -460,11 +543,11 @@ read_stop(void *memory, double maximum, uint32_t incident_type, SilphStopPredica
                     if (!status)
                         status = silph_read_field(s->read, display, "IncidentDisplayType",
                                                   SILPH_READ_ENUM32, &value);
-                    if (!status && value.bits != 8)status = SILPH_MANAGED_CONTRACT;
+                    if (!status && value.bits != 8)status = silph_contract_at(__LINE__);
                     if (!status)
                         status = silph_read_field(s->read, display, "IncidentCompleted",
                                                   SILPH_READ_BOOL, &value);
-                    if (!status && value.bits)status = SILPH_MANAGED_CONTRACT;
+                    if (!status && value.bits)status = silph_contract_at(__LINE__);
                     SilphReadValue incident = {0};
                     char incident_id[161] = {0};
                     uint32_t length = 0;
@@ -475,7 +558,7 @@ read_stop(void *memory, double maximum, uint32_t incident_type, SilphStopPredica
                         status = silph_read_utf8(s->read, incident.reference, incident_id,
                                                  sizeof(incident_id), &length);
                     if (!status && strcmp(incident_id, row.incident))
-                        status = SILPH_MANAGED_CONTRACT;
+                        status = silph_contract_at(__LINE__);
                     int released = release(s, &incident.reference);
                     if (!status)status = released;
                     if (!status)
@@ -550,7 +633,9 @@ silph_game_read_select(void *memory, double maximum, SilphPokemonPredicate accep
     int status = player_location(s, &lat, &lon);
     SilphReadValue dictionary = {0}, collection = {0}, iterator = {0}, current = {0}, value = {0};
     if (!status)
-        status = silph_read_field(s->read, s->directory, "emlh", SILPH_READ_REFERENCE, &dictionary);
+        status = silph_read_field(s->read, s->directory,
+                               s->wild_field[0] ? s->wild_field : "emin",
+                               SILPH_READ_REFERENCE, &dictionary);
     if (!status)
         status = silph_read_call(s->read, dictionary.reference, "get_Values", SILPH_READ_REFERENCE,
                                  NULL, 0, &collection);
@@ -595,7 +680,7 @@ silph_game_read_select(void *memory, double maximum, SilphPokemonPredicate accep
             uint64_t id = value.bits;
             uint32_t species = 0;
             if (!status)status = scalar(s, current.reference, "get_PokemonId", &species);
-            if (!status && (!id || !species))status = SILPH_MANAGED_CONTRACT;
+            if (!status && (!id || !species))status = silph_contract_at(__LINE__);
 #ifdef SILPH_PRESENT_SCOPED
             if(!status&&accept&&!accept(context,id,species,current.reference))
 #else
@@ -662,8 +747,8 @@ int silph_game_read_owned(void *memory, uint64_t id, SilphManagedRef *output) {
     return status;
 }
 
-static int service(GameRead *s, const char *assembly, const char *space, const char *name,
-                   SilphManagedRef *output) {
+static int service_one(GameRead *s, const char *assembly, const char *space, const char *name,
+                       SilphManagedRef *output) {
     SilphManagedRef type = {0};
     SilphReadValue value = {0};
     int status = silph_read_type_object(s->read, assembly, space, name, &type);
@@ -671,13 +756,27 @@ static int service(GameRead *s, const char *assembly, const char *space, const c
     if (!status)
         status = silph_read_call(s->read, s->container, "TryResolve", SILPH_READ_REFERENCE, &arg, 1,
                                  &value);
-    if (!status && !value.reference.serial)status = SILPH_MANAGED_CONTRACT;
+    if (!status && !value.reference.serial)status = silph_contract_at(__LINE__);
     if (!status) {
         *output = value.reference;
         memset(&value.reference, 0, sizeof(value.reference));
     }
     int a = release(s, &type), b = release(s, &value.reference);
     return status ? status : a ? a : b;
+}
+
+static int service(GameRead *s, const char *assembly, const char *space, const char *name,
+                   SilphManagedRef *output) {
+    int status = service_one(s, assembly, space, name, output);
+    if (!status)return 0;
+    const char *alternate = assembly && strstr(assembly, "interfaces") ? "holo-game.dll"
+                                                                      : "holo-game-interfaces.dll";
+    if (!service_one(s, alternate, space, name, output)) {
+        __android_log_print(ANDROID_LOG_INFO, "SilphFarmer", "service %s.%s came from %s",
+                            space ? space : "-", name ? name : "-", alternate);
+        return 0;
+    }
+    return status;
 }
 
 #ifdef SILPH_PRESENT_SCOPED
@@ -775,7 +874,9 @@ int silph_game_read_place(void *memory, const char *fort, SilphManagedRef *out) 
         return SILPH_MANAGED_ARGUMENT;
     memset(out, 0, sizeof(*out));
     SilphReadValue dictionary = {0}, values = {0}, iterator = {0}, current = {0}, v = {0};
-    int status = silph_read_field(s->read, s->directory, "emle", SILPH_READ_REFERENCE, &dictionary);
+    int status = silph_read_field(s->read, s->directory,
+                               s->stop_field[0] ? s->stop_field : "emir",
+                               SILPH_READ_REFERENCE, &dictionary);
     if (!status)
         status = silph_read_call(s->read, dictionary.reference, "get_Values", SILPH_READ_REFERENCE,
                                  NULL, 0, &values);
@@ -825,7 +926,9 @@ int silph_game_read_map_count(void *memory, uint32_t *output) {
     GameRead *s = memory;
     if (!s || !s->opened || !output)return SILPH_MANAGED_ARGUMENT;
     SilphReadValue dictionary = {0};
-    int status = silph_read_field(s->read, s->directory, "emlh", SILPH_READ_REFERENCE, &dictionary);
+    int status = silph_read_field(s->read, s->directory,
+                               s->wild_field[0] ? s->wild_field : "emin",
+                               SILPH_READ_REFERENCE, &dictionary);
     if (!status)status = scalar(s, dictionary.reference, "get_Count", output);
     int freed = release(s, &dictionary.reference);
     return status ? status : freed;
@@ -876,7 +979,7 @@ static int text_present(GameRead *s, SilphManagedRef pokemon, const char *name, 
     if (!status && text.reference.serial)
         status = silph_read_call(s->read, text.reference, "get_Length", SILPH_READ_I32, NULL, 0,
                                  &size);
-    if (!status && size.bits > 4096)status = SILPH_MANAGED_CONTRACT;
+    if (!status && size.bits > 4096)status = silph_contract_at(__LINE__);
     if (!status)*present = size.bits != 0;
     int freed = release(s, &text.reference);
     return status ? status : freed;

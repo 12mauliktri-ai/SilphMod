@@ -245,7 +245,7 @@ static void *appearance_worker(void *unused){
             if(appearance_image.dynamic&&silph_managed_api_load(&api,resolve_managed,&appearance_image)){status=1;break;}}
         void *domain=api.domain_get?api.domain_get():NULL;if(domain&&!attached){attached=api.thread_current();owns=attached==NULL;if(owns)attached=api.thread_attach(domain);}
         if(attached){
-            uintptr_t first=appearance_image.base+UINT64_C(0x9f64988),second=appearance_image.base+UINT64_C(0x9f68b60);
+            uintptr_t first=appearance_image.base+UINT64_C(0x9feeaec),second=appearance_image.base+UINT64_C(0x9ff2d94);
             if(!accessible(&appearance_image,first,16,PF_X)||!accessible(&appearance_image,second,16,PF_X)){status=1;break;}
             status=silph_visual_offset(&api,resolve_managed,&appearance_image,read_process,first,second,&offset);if(status!=5)break;
         }
@@ -520,7 +520,7 @@ static int execute(void *unused, const SilphScheduleJob *job, const SilphSchedul
         farmer_view_progress();}
 #endif
     if(game_state)atomic_store(&progress[PILOT_READ_STAGE],silph_game_read_stage(game_state));
-    if(status){atomic_store(&progress[PILOT_ERROR],100+status);return 1;}
+    if(status){__android_log_print(ANDROID_LOG_INFO,"SilphFarmer","game read failed status=%d stage=%u",status,game_state?silph_game_read_stage(game_state):0u);atomic_store(&progress[PILOT_ERROR],100+status);return 1;}
 #ifdef SILPH_PILOT_SERVICE
     prepare_tools();
     if(visual_state)silph_visual_metrics(visual_state,&visual_metrics);
@@ -548,7 +548,7 @@ static int execute(void *unused, const SilphScheduleJob *job, const SilphSchedul
             if(gift_state){int opened=silph_gift_open(gift_state,silph_gift_size(),read_state,managed_state,game_state,&identity,session_config.flags);if(opened)gift_metrics.error=(uint32_t)opened;}}
         if(gift_state){uint64_t begin=now_ns();int gifts=silph_gift_tick(gift_state,permit,&snapshot,begin,&gift_metrics);uint64_t spent=now_ns()-begin;
             atomic_fetch_add(&progress[PILOT_AUTO_GIFT_NS],spent);if(spent>atomic_load(&progress[PILOT_AUTO_GIFT_MAX_NS]))atomic_store(&progress[PILOT_AUTO_GIFT_MAX_NS],spent);
-            if(gifts==SILPH_MANAGED_STALE){atomic_store(&progress[PILOT_ERROR],2000+gifts);return 1;}}
+            if(gifts==SILPH_MANAGED_STALE){__android_log_print(ANDROID_LOG_INFO,"SilphFarmer","gift tick stale; skipped this frame");gift_metrics.error=(uint32_t)gifts;}}
         atomic_store(&progress[PILOT_AUTO_GIFT_STATE],gift_metrics.state);atomic_store(&progress[PILOT_AUTO_GIFT_ERROR],gift_metrics.error);
         atomic_store(&progress[PILOT_AUTO_GIFT_OPERATION],gift_metrics.operation);atomic_store(&progress[PILOT_AUTO_GIFT_RESULT],gift_metrics.result);
         atomic_store(&progress[PILOT_AUTO_GIFT_OPENED],gift_metrics.opened);atomic_store(&progress[PILOT_AUTO_GIFT_SENT],gift_metrics.sent);

@@ -1054,7 +1054,7 @@ int silph_enhancer_open(void *memory, size_t size, const SilphManagedApi *base,
         s->gesture_class = klass(s, "TouchScript.dll", "TouchScript.Gestures", "TapGesture");
         s->ground_gesture = field(s, s->ground_class, "tapGesture",
                                   "TouchScript.Gestures.TapGesture");
-        s->ground_controller = field(s, s->ground_class, "emuq",
+        s->ground_controller = field(s, s->ground_class, "emsr",
                                      "Niantic.Holoholo.Map.IMapController");
         s->gesture_position = field(s, s->gesture_class, "startPosition", "UnityEngine.Vector2");
         const char *args[] = {"System.Object", "System.EventArgs"};
@@ -1072,7 +1072,7 @@ int silph_enhancer_open(void *memory, size_t size, const SilphManagedApi *base,
                                    NULL);
         s->interaction_ball = method(s, s->interaction_class, "get_Pokeball",
                                      "Niantic.Holoholo.Encounter.IPokeball", 0, NULL);
-        s->ball_reticle = field(s, s->ball_class, "dspd", "Niantic.Holoholo.Encounter.IReticle");
+        s->ball_reticle = field(s, s->ball_class, "dtjj", "Niantic.Holoholo.Encounter.IReticle");
         s->ball_body = field(s, s->ball_class, "body", "UnityEngine.Rigidbody");
         s->transform_position = method(s, s->transform_class, "get_position", "UnityEngine.Vector3",
                                        0, NULL);

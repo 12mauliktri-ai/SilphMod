@@ -1,4 +1,5 @@
 #include "farmer-actions.h"
+#include <android/log.h>
 
 #ifdef SILPH_PRESENT_SCOPED
 #include "event-actions.h"
@@ -82,8 +83,11 @@ int silph_farmer_research_target(void *memory, SilphManagedRef target, uint64_t 
     if (!s || !s->opened || s->metrics.state != SILPH_FARMER_SELECT || s->target.object.serial ||
         !encounter || !species || species >= 2048)
         return SILPH_MANAGED_STATE;
-    if (source != SILPH_SOURCE_RESEARCH && source != SILPH_SOURCE_GO_PASS)
+    if (source != SILPH_SOURCE_RESEARCH && source != SILPH_SOURCE_GO_PASS) {
+        __android_log_print(ANDROID_LOG_INFO, "SilphFarmer", "research source rejected source=%u",
+                            (unsigned) source);
         return SILPH_MANAGED_CONTRACT;
+    }
     int status = silph_read_is_type(s->read, target, "Niantic.Holoholo.Quests", "QuestMapPokemon");
     SilphReadValue id = {0}, destroyed = {0}, type = {0};
     if (!status)
@@ -94,8 +98,11 @@ int silph_farmer_research_target(void *memory, SilphManagedRef target, uint64_t 
     if (!status)
         status = silph_read_call(s->read, target, "get_EncounterType", SILPH_READ_ENUM32, NULL, 0,
                                  &type);
-    if (!status && !silph_research_encounter_type((uint32_t) type.bits))
+    if (!status && !silph_research_encounter_type((uint32_t) type.bits)) {
+        __android_log_print(ANDROID_LOG_INFO, "SilphFarmer", "research encounter type rejected type=%u",
+                            (unsigned) type.bits);
         status = SILPH_MANAGED_CONTRACT;
+    }
     if (!status && (id.bits != encounter || destroyed.bits))status = SILPH_MANAGED_STALE;
     void *object = NULL;
     if (!status)status = silph_managed_target(s->managed, target, &object);
@@ -379,7 +386,12 @@ static int transfer_new(Farmer *s, const SilphSchedulePermit *permit, uint64_t n
     if (!status) {
         data.options = s->options.keep_options;
         data.source = s->source;
-        if (silph_transfer_evaluate(&data, sizeof(data), &verdict))status = SILPH_MANAGED_CONTRACT;
+        if (silph_transfer_evaluate(&data, sizeof(data), &verdict)) {
+            __android_log_print(ANDROID_LOG_INFO, "SilphFarmer",
+                                "transfer_evaluate rejected species=%u source=%u decision=%u",
+                                (unsigned) data.species, (unsigned) data.source, (unsigned) verdict.decision);
+            status = SILPH_MANAGED_CONTRACT;
+        }
     }
 #if defined(SILPH_PRESENT_SCOPED) && !defined(SILPH_PILOT_ENHANCER)
     if(!status&&data.species>0){
@@ -498,6 +510,10 @@ static int capture_response(Farmer *s, SilphManagedRef result, bool fresh, uint6
                         (code.bits == SILPH_CATCH_SUCCESS && id.bits && fresh) ? 15u : 0u};
     int accepted = silph_core_settle(s->scope, proof, 6);
     if (accepted < 0)return SILPH_MANAGED_STATE;
+    __android_log_print(ANDROID_LOG_INFO, "SilphFarmer",
+                        "catch response status=%u id=%llu fresh=%d accepted=%d limit=%u",
+                        (unsigned) code.bits, (unsigned long long) id.bits, (int) fresh, accepted,
+                        (unsigned) SILPH_CATCH_REPLACEMENT);
     if (code.bits > SILPH_CATCH_REPLACEMENT)return SILPH_MANAGED_CONTRACT;
     s->metrics.fresh_response = 0;
     s->metrics.scope_granted = 0;
