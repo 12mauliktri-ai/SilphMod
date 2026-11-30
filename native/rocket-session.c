@@ -608,7 +608,7 @@ static int find_director(Rocket *s, const SilphSchedulePermit *permit, uint64_t 
     if (s->director.serial || now < s->director_at)return 0;
     s->director_at = now + UINT64_C(1000000000);
     SilphManagedRef set = {0};
-    int r = fieldref(s, s->gui, "cumo", &set);
+    int r = fieldref(s, s->gui, "cwdh", &set);
     if (!r)r = scan_director(s, permit, set);
     drop(s, &set);
     const uint32_t layers[] = {300, 200, 320, 100, 0, 350, 400, 500, 600, 700, 800, 900, 1000,
