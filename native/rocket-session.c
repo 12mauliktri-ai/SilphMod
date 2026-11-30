@@ -1205,6 +1205,14 @@ static int poll_rpc(Rocket *s, const SilphSchedulePermit *permit, uint64_t now) 
                     s->metrics.stardust += dust;
                 }
                 if (!r)r = finish_encounter(s, permit, 0);
+                if (!r) {
+                    SilphReadArgument completed = {.kind=SILPH_READ_REFERENCE,
+                                                   .value.reference=reply.reference};
+                    int notice = action(s, permit, RK_CAPTURE_COMPLETED, s->encounter_state,
+                                        &completed, 1);
+                    __android_log_print(ANDROID_LOG_INFO, "SilphRocket",
+                                        "capture completed notice status=%d", notice);
+                }
                 if (!r)
                     __android_log_print(ANDROID_LOG_INFO, "SilphRocket",
                                         "capture confirmed; visual reward sequence bypassed request=%llu",
