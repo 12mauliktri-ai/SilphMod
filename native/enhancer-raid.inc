@@ -94,18 +94,31 @@ static void *find_nested(Enhancer *s, void *k, const char *name) {
 }
 
 static void *typed_dictionary(Enhancer *s, void *master, const char *name) {
-    void *container = NULL;
-    const void *f = master ? s->api.field(s->base.object_get_class(master), "ctym") : NULL;
-    if (!f)return NULL;
-    s->api.get(master, f, &container);
-    if (!container)return NULL;
+    if (!master)return NULL;
     void *k = klass(s, "holo-protos.dll", "Holoholo.Rpc", name), *key = k ? s->api.type_object(
             s->base.class_get_type(k)) : NULL;
     if (!key)return NULL;
-    const char *arg[] = {"System.Type"};
-    const void *get = method(s, s->base.object_get_class(container), "get_Item", NULL, 1, arg);
-    void *args[] = {key}, *dictionary = NULL;
-    return invoke(s, get, container, args, &dictionary) ? dictionary : NULL;
+    static const char *const fields[] = {"ctym", "cvjr", "cvjs", "cvjt", "cvju", "cvjv", "cvjx",
+                                         "cvjy", "cvjz", "cvka", "cvkd", "cvkf", "cvkg", "cvkh",
+                                         "cvki", "cvkk", "cvkl", "cvkm"};
+    for (unsigned i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
+        void *container = NULL;
+        const void *f = s->api.field(s->base.object_get_class(master), fields[i]);
+        if (!f)continue;
+        s->api.get(master, f, &container);
+        if (!container)continue;
+        const char *arg[] = {"System.Type"};
+        const void *get = method(s, s->base.object_get_class(container), "get_Item", NULL, 1, arg);
+        if (!get)continue;
+        void *args[] = {key}, *dictionary = NULL;
+        if (!invoke(s, get, container, args, &dictionary) || !dictionary)continue;
+        __android_log_print(ANDROID_LOG_INFO, "SilphEnhancer",
+                            "settings dictionary found in %s for %s", fields[i], name);
+        return dictionary;
+    }
+    __android_log_print(ANDROID_LOG_WARN, "SilphEnhancer",
+                        "no settings dictionary holds %s", name);
+    return NULL;
 }
 
 static void move_cache(Enhancer *s, void *master) {
@@ -790,7 +803,7 @@ static void raid_open(Enhancer *s) {
     s->raid_director = field(s, s->raid_class, "eqsc", "Niantic.Holoholo.VNext.IBattleDirector");
     s->raid_manager = field(s, s->raid_class, "eqrg",
                             "Niantic.Holoholo.VNext.IRaidBattlePokemonManager");
-    s->raid_master = field(s, s->raid_class, "eqpz", "IGameMasterData");
+    s->raid_master = field(s, s->raid_class, "eqrv", "IGameMasterData");
     s->event_class = klass(s, "holo-protos.dll", "Holoholo.Rpc", "BattleEventProto");
     void *types = find_nested(s, s->event_class, "Types");
     s->attack_class = find_nested(s, types, "Attack");
