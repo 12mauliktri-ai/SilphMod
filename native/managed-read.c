@@ -269,6 +269,7 @@ static const void *
 find_field(Read *state, void *klass, const char *name, const char *space, const char *type,
            int *status) {
     const void *found = NULL;
+    const char *silph_owner = klass ? state->api.class_get_name(klass) : "-";
 #if defined(SILPH_PILOT_COMBINED) && defined(SILPH_PILOT_SERVICE)
     void *actual_class=klass;ReadCacheEntry *cached=NULL;ReadTypeCacheEntry *typed=NULL;
     if(name&&name_valid(name,128)){cached=&state->fields[cache_index(klass,name,0,0)];found=cache_find(state,cached,klass,name,0,0);if(found)return found;}
@@ -318,7 +319,8 @@ find_field(Read *state, void *klass, const char *name, const char *space, const 
     }
     if (!found) {
         __android_log_print(ANDROID_LOG_INFO, "SilphFarmer",
-                            "field not found name=%s space=%s type=%s", name ? name : "-",
+                            "field not found class=%s name=%s space=%s type=%s",
+                            silph_owner ? silph_owner : "-", name ? name : "-",
                             space ? space : "-", type ? type : "-");
         *status = silph_contract_at(__LINE__);
     }
