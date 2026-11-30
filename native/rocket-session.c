@@ -1207,7 +1207,7 @@ static int poll_rpc(Rocket *s, const SilphSchedulePermit *permit, uint64_t now) 
                 if (!r)r = finish_encounter(s, permit, 0);
                 if (!r) {
                     SilphReadArgument completed = {.kind=SILPH_READ_REFERENCE,
-                                                   .value.reference=reply.reference};
+                                                   .value.reference=reply};
                     int notice = action(s, permit, RK_CAPTURE_COMPLETED, s->encounter_state,
                                         &completed, 1);
                     __android_log_print(ANDROID_LOG_INFO, "SilphRocket",
