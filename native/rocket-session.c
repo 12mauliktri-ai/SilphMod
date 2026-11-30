@@ -965,6 +965,11 @@ static int finish_encounter(Rocket *s, const SilphSchedulePermit *permit, uint32
         __android_log_print(ANDROID_LOG_INFO, "SilphRocket",
                             "headless finish rewardGui=%llu narrow=%d genericReward=%d genericTop=%d",
                             (unsigned long long) s->reward_gui.serial, narrow, genericReward, genericTop);
+        if (!r && s->incident.serial) {
+            int stopped = action(s, permit, RK_STOP_INCIDENT, s->incident, NULL, 0);
+            __android_log_print(ANDROID_LOG_INFO, "SilphRocket",
+                                "incident stop after capture status=%d", stopped);
+        }
         if (!r) {
             s->headless = 0;
             s->metrics.stage = RS_HEAL;
