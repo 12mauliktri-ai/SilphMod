@@ -152,13 +152,13 @@ int silph_rocket_invoke(void *memory, const SilphSchedulePermit *permit, uint32_
         const char *fields[] = {"dnve", "dnvs", "dynoScrollRect"};
         SilphReadValue *values[] = {&service, &league, &scroll};
         for (unsigned i = 0; !status && i < 3; i++) {
+            int lookup = 0;
             const void *field = find_field(s, s->base.object_get_class(object), fields[i], NULL,
-                                           NULL, &status);
-            if (!status) {
-                void *v = NULL;
-                s->api.field_get_value(object, field, &v);
-                status = accept_reference(s, s->api.field_get_type(field), v, values[i]);
-            }
+                                           NULL, &lookup);
+            if (lookup || !field)continue; /* try the next candidate */
+            void *v = NULL;
+            s->api.field_get_value(object, field, &v);
+            status = accept_reference(s, s->api.field_get_type(field), v, values[i]);
             if (!status && i != 1 && !values[i]->reference.serial)status = SILPH_MANAGED_NOT_READY;
         }
         if (!status)
