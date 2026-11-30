@@ -520,7 +520,7 @@ static int execute(void *unused, const SilphScheduleJob *job, const SilphSchedul
         farmer_view_progress();}
 #endif
     if(game_state)atomic_store(&progress[PILOT_READ_STAGE],silph_game_read_stage(game_state));
-    if(status){atomic_store(&progress[PILOT_ERROR],100+status);return 1;}
+    if(status){__android_log_print(ANDROID_LOG_INFO,"SilphFarmer","game read failed status=%d stage=%u",status,game_state?silph_game_read_stage(game_state):0u);atomic_store(&progress[PILOT_ERROR],100+status);return 1;}
 #ifdef SILPH_PILOT_SERVICE
     prepare_tools();
     if(visual_state)silph_visual_metrics(visual_state,&visual_metrics);
