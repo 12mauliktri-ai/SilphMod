@@ -149,7 +149,7 @@ int silph_rocket_invoke(void *memory, const SilphSchedulePermit *permit, uint32_
                                        "CombatPokemonPartyWidget")))
             status = SILPH_MANAGED_CONTRACT;
         SilphReadValue service = {0}, league = {0}, scroll = {0}, page = {0}, party = {0};
-        const char *fields[] = {"dynoScrollRect", "dnve", "dnvs"};
+        const char *fields[] = {"doxy", "dnvs", "dynoScrollRect"};
         SilphReadValue *values[] = {&service, &league, &scroll};
         for (unsigned i = 0; !status && i < 3; i++) {
             int lookup = 0;
@@ -179,7 +179,7 @@ int silph_rocket_invoke(void *memory, const SilphSchedulePermit *permit, uint32_
             void *widget = NULL;
             status = silph_managed_target(s->managed, receiver, &widget);
             const void *field = status ? NULL : find_field(s, s->base.object_get_class(widget),
-                                                           "dnvo", NULL, NULL, &status);
+                                                           "doyi", NULL, NULL, &status);
             if (!status) {
                 void *v = NULL;
                 s->api.field_get_value(widget, field, &v);
