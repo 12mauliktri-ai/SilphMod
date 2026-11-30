@@ -31,7 +31,8 @@ enum {
     RK_CAPTURE_RECORD = 25,
     RK_PLAYER_ALIAS = 26,
     RK_REWARD_DISMISS = 27,
-    RK_REWARD_COMPLETE = 28
+    RK_REWARD_COMPLETE = 28,
+    RK_GUI_DISMISS = 29
 };
 
 int silph_rocket_invoke(void *, const SilphSchedulePermit *, uint32_t, SilphManagedRef,

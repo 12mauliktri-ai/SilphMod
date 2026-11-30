@@ -42,6 +42,13 @@ int silph_rocket_invoke(void *memory, const SilphSchedulePermit *permit, uint32_
         if(!status&&active==2&&native)status=call_internal(s,receiver,NULL,"Dismiss",SILPH_READ_VOID,NULL,0,out,permit);
         return leave_read(s,status);
     }
+    if(operation==RK_GUI_DISMISS){
+        void *object=NULL;status=silph_managed_target(s->managed,receiver,&object);
+        if(!status&&count)status=SILPH_MANAGED_ARGUMENT;
+        if(!status&&!object)status=SILPH_MANAGED_NOT_READY;
+        if(!status)status=call_internal(s,receiver,NULL,"Dismiss",SILPH_READ_VOID,NULL,0,out,permit);
+        return leave_read(s,status);
+    }
     if(operation==RK_REWARD_COMPLETE){
         void *object=NULL;status=silph_managed_target(s->managed,receiver,&object);
         if(!status&&(count!=2||args[0].kind!=SILPH_READ_U64||!args[0].value.bits||args[1].kind!=SILPH_READ_ENUM32||args[1].value.bits>3||!research_type(s,object,"Niantic.Holoholo.Incident","IncidentService")))status=SILPH_MANAGED_CONTRACT;
@@ -51,7 +58,7 @@ int silph_rocket_invoke(void *memory, const SilphSchedulePermit *permit, uint32_
         uint64_t encounter=0;const void *id=status?NULL:find_field(s,s->base.object_get_class(cached),"EncounterId",NULL,NULL,&status);
         if(!status&&!matches_kind(s,s->api.field_get_type(id),SILPH_READ_U64))status=SILPH_MANAGED_CONTRACT;
         if(!status){s->api.field_get_value(cached,id,&encounter);if(encounter!=args[0].value.bits)status=SILPH_MANAGED_STALE;}
-        if(!status)status=call_internal(s,receiver,NULL,"bert",SILPH_READ_VOID,&args[1],1,out,permit);
+        if(!status)status=call_internal(s,receiver,NULL,"bgyy",SILPH_READ_VOID,&args[1],1,out,permit);
         return leave_read(s,status);
     }
 #endif
@@ -149,16 +156,18 @@ int silph_rocket_invoke(void *memory, const SilphSchedulePermit *permit, uint32_
                                        "CombatPokemonPartyWidget")))
             status = SILPH_MANAGED_CONTRACT;
         SilphReadValue service = {0}, league = {0}, scroll = {0}, page = {0}, party = {0};
-        const char *fields[] = {"dnve", "dnvs", "dynoScrollRect"};
+        const char *fields[] = {"doxy", "dnvs", "dynoScrollRect"};
         SilphReadValue *values[] = {&service, &league, &scroll};
         for (unsigned i = 0; !status && i < 3; i++) {
+            int lookup = 0;
             const void *field = find_field(s, s->base.object_get_class(object), fields[i], NULL,
-                                           NULL, &status);
-            if (!status) {
-                void *v = NULL;
-                s->api.field_get_value(object, field, &v);
-                status = accept_reference(s, s->api.field_get_type(field), v, values[i]);
-            }
+                                           NULL, &lookup);
+            if (lookup || !field)continue; /* try the next candidate */
+            void *v = NULL;
+            s->api.field_get_value(object, field, &v);
+            status = accept_reference(s, s->api.field_get_type(field), v, values[i]);
+            __android_log_print(ANDROID_LOG_INFO, "SilphRocket",
+                                "party field %s value=%d status=%d", fields[i], v != NULL, status);
             if (!status && i != 1 && !values[i]->reference.serial)status = SILPH_MANAGED_NOT_READY;
         }
         if (!status)
@@ -177,7 +186,7 @@ int silph_rocket_invoke(void *memory, const SilphSchedulePermit *permit, uint32_
             void *widget = NULL;
             status = silph_managed_target(s->managed, receiver, &widget);
             const void *field = status ? NULL : find_field(s, s->base.object_get_class(widget),
-                                                           "dnvo", NULL, NULL, &status);
+                                                           "doyi", NULL, NULL, &status);
             if (!status) {
                 void *v = NULL;
                 s->api.field_get_value(widget, field, &v);

@@ -608,7 +608,7 @@ static int find_director(Rocket *s, const SilphSchedulePermit *permit, uint64_t 
     if (s->director.serial || now < s->director_at)return 0;
     s->director_at = now + UINT64_C(1000000000);
     SilphManagedRef set = {0};
-    int r = fieldref(s, s->gui, "cumo", &set);
+    int r = fieldref(s, s->gui, "cwdh", &set);
     if (!r)r = scan_director(s, permit, set);
     drop(s, &set);
     const uint32_t layers[] = {300, 200, 320, 100, 0, 350, 400, 500, 600, 700, 800, 900, 1000,
@@ -677,6 +677,8 @@ static int battle_view(Rocket *s, RocketBattleView *out, uint32_t *status) {
     if (!r)r = callref(s, roster, "get_Values", &values);
     SilphReadValue v = {0};
     if (!r)r = silph_read_call(s->read, values, "GetEnumerator", SILPH_READ_BOXED, NULL, 0, &v);
+    if (r == SILPH_MANAGED_CONTRACT)
+        r = silph_read_call(s->read, values, "GetEnumerator", SILPH_READ_REFERENCE, NULL, 0, &v);
     iterator = v.reference;
     unsigned count = 0;
     for (; !r && count < 3; count++) {
@@ -953,8 +955,21 @@ static int finish_encounter(Rocket *s, const SilphSchedulePermit *permit, uint32
         SilphReadArgument args[] = {{.kind=SILPH_READ_U64, .value.bits=s->metrics.encounter},
                                     {.kind=SILPH_READ_ENUM32, .value.bits=reason}};
         if (!r)r = action(s, permit, RK_REWARD_COMPLETE, s->incident, args, 2);
+        int narrow = 0, genericReward = 0, genericTop = 0;
         if (!r && s->reward_gui.serial)
-            r = action(s, permit, RK_REWARD_DISMISS, s->reward_gui, NULL, 0);
+            narrow = action(s, permit, RK_REWARD_DISMISS, s->reward_gui, NULL, 0);
+        if (!r && s->reward_gui.serial)
+            genericReward = action(s, permit, RK_GUI_DISMISS, s->reward_gui, NULL, 0);
+        if (!r && s->gui.serial)
+            genericTop = action(s, permit, RK_GUI_DISMISS, s->gui, NULL, 0);
+        __android_log_print(ANDROID_LOG_INFO, "SilphRocket",
+                            "headless finish rewardGui=%llu narrow=%d genericReward=%d genericTop=%d",
+                            (unsigned long long) s->reward_gui.serial, narrow, genericReward, genericTop);
+        if (!r && s->incident.serial) {
+            int stopped = action(s, permit, RK_STOP_INCIDENT, s->incident, NULL, 0);
+            __android_log_print(ANDROID_LOG_INFO, "SilphRocket",
+                                "incident stop after capture status=%d", stopped);
+        }
         if (!r) {
             s->headless = 0;
             s->metrics.stage = RS_HEAL;
@@ -1203,6 +1218,14 @@ static int poll_rpc(Rocket *s, const SilphSchedulePermit *permit, uint64_t now) 
                     s->metrics.stardust += dust;
                 }
                 if (!r)r = finish_encounter(s, permit, 0);
+                if (!r) {
+                    SilphReadArgument completed = {.kind=SILPH_READ_REFERENCE,
+                                                   .value.reference=reply};
+                    int notice = action(s, permit, RK_CAPTURE_COMPLETED, s->encounter_state,
+                                        &completed, 1);
+                    __android_log_print(ANDROID_LOG_INFO, "SilphRocket",
+                                        "capture completed notice status=%d", notice);
+                }
                 if (!r)
                     __android_log_print(ANDROID_LOG_INFO, "SilphRocket",
                                         "capture confirmed; visual reward sequence bypassed request=%llu",
