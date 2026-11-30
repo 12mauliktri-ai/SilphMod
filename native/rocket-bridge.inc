@@ -42,6 +42,13 @@ int silph_rocket_invoke(void *memory, const SilphSchedulePermit *permit, uint32_
         if(!status&&active==2&&native)status=call_internal(s,receiver,NULL,"Dismiss",SILPH_READ_VOID,NULL,0,out,permit);
         return leave_read(s,status);
     }
+    if(operation==RK_GUI_DISMISS){
+        void *object=NULL;status=silph_managed_target(s->managed,receiver,&object);
+        if(!status&&count)status=SILPH_MANAGED_ARGUMENT;
+        if(!status&&!object)status=SILPH_MANAGED_NOT_READY;
+        if(!status)status=call_internal(s,receiver,NULL,"Dismiss",SILPH_READ_VOID,NULL,0,out,permit);
+        return leave_read(s,status);
+    }
     if(operation==RK_REWARD_COMPLETE){
         void *object=NULL;status=silph_managed_target(s->managed,receiver,&object);
         if(!status&&(count!=2||args[0].kind!=SILPH_READ_U64||!args[0].value.bits||args[1].kind!=SILPH_READ_ENUM32||args[1].value.bits>3||!research_type(s,object,"Niantic.Holoholo.Incident","IncidentService")))status=SILPH_MANAGED_CONTRACT;
