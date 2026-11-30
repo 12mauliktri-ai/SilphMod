@@ -44,7 +44,7 @@ final class NativeCheckRunner {
         }
     }
 
-    static final String GAME = "com.nianticlabs.pokemongo", GAME_SHA = "e65e8db372d69d0fe82132771d7b1807a18a0c97c8ef43e47bfddfb6cb0c6e99";
+     static final String GAME = "com.nianticlabs.pokemongo", GAME_SHA = "af1dd6bbadfe57c70f0d9d8821bfdcb3da3c8c609af7798ea1cddc40a7183f20";
 
     static final class Result {
         final String reason;
