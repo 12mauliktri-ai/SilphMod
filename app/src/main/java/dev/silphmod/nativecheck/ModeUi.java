@@ -10,7 +10,8 @@ import android.view.WindowInsets;
 import android.widget.*;
 
 final class ModeUi {
-    static final int BG = 0xff10151e, PANEL = 0xff1a2330, TEXT = 0xfff2f7fb, MUTED = 0xff99aabd, ACCENT = 0xff61e9b6;
+    static final int BG = 0xfff3f6fc, PANEL = 0xffffffff, TEXT = 0xff121b26, MUTED = 0xff5d6b7c,
+            ACCENT = 0xff3b5bff, ON_ACCENT = 0xffffffff, LINE = 0xffe1e8f2;
     final Activity activity;
     final LinearLayout screen, page, controls;
 
@@ -94,6 +95,7 @@ final class ModeUi {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(PANEL);
         shape.setCornerRadius(dp(20));
+        shape.setStroke(dp(1), LINE);
         card.setBackground(shape);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.bottomMargin = dp(14);
@@ -111,7 +113,7 @@ final class ModeUi {
         view.setText(label);
         view.setAllCaps(false);
         view.setTextSize(15);
-        view.setTextColor(primary ? BG : TEXT);
+        view.setTextColor(primary ? ON_ACCENT : TEXT);
         view.setMinHeight(dp(52));
         view.setBackgroundTintList(ColorStateList.valueOf(primary ? ACCENT : PANEL));
         parent.addView(view);

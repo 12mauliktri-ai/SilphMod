@@ -40,6 +40,9 @@ public final class MainActivity extends Activity {
         pendingStart = state == null ? 0 : state.getInt("pendingStart", 0);
         getWindow().setStatusBarColor(ModeUi.BG);
         getWindow().setNavigationBarColor(ModeUi.BG);
+        getWindow().getDecorView().setSystemUiVisibility(
+                android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
+                        android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         mode = state == null ? getIntent().getIntExtra("mode", 0) : state.getInt("mode", 0);
         show();
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
