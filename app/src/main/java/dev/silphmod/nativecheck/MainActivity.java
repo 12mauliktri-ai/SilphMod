@@ -21,6 +21,7 @@ public final class MainActivity extends Activity {
     private NativeSettings settings;
     private String accountsScript = "";
     private String accountsOpen = "";
+    private String accountsPkg = "";
     private String accountsQuery = "";
     private LinearLayout accountsGrid;
     private final List<PogoAccounts.Account> accountsAll = new ArrayList<>();
@@ -878,6 +879,7 @@ public final class MainActivity extends Activity {
             PogoAccounts.Snapshot snapshot = PogoAccounts.snapshot();
             accountsScript = snapshot.script;
             accountsOpen = snapshot.open;
+            accountsPkg = snapshot.pkg;
             runOnUiThread(() -> {
                 if (isFinishing() || mode != 8) return;
                 if (!snapshot.ready()) {
@@ -973,7 +975,7 @@ public final class MainActivity extends Activity {
                 .setMessage("The saved copy of this account is removed. The account itself is not affected.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete", (dialog, which) -> new Thread(() -> {
-                    String result = PogoAccounts.call(accountsScript, "delete", name);
+                    String result = PogoAccounts.call(accountsPkg, accountsScript, "delete", name);
                     runOnUiThread(() -> {
                         if (isFinishing()) return;
                         if (!result.isEmpty())
@@ -1001,7 +1003,7 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("Switch", (dialog, which) -> {
                     if (!accountsOpen.isEmpty())
                         settings.prefs.edit().putString("prevAccount", accountsOpen).apply();
-                    String result = PogoAccounts.call(accountsScript, "load", name);
+                    String result = PogoAccounts.call(accountsPkg, accountsScript, "load", name);
                     boolean worked = switchWorked(result);
                     new AlertDialog.Builder(this).setTitle("Switch to " + name)
                             .setMessage(switchMessage(result))
@@ -1025,7 +1027,7 @@ public final class MainActivity extends Activity {
                                 .setPositiveButton("Close", null).show();
                         return;
                     }
-                    String result = PogoAccounts.call(accountsScript, "save", name);
+                    String result = PogoAccounts.call(accountsPkg, accountsScript, "save", name);
                     new AlertDialog.Builder(this).setTitle("Saved " + name)
                             .setMessage(result.isEmpty() ? "Done" : result)
                             .setPositiveButton("Close", null).show();

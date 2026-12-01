@@ -42,23 +42,19 @@ final class PogoAccounts {
             if (days == 1) return "used 1 d ago";
             return "used " + days + " d ago";
         }
-
-        String label() {
-            String when = saved > 0
-                    ? new SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(new Date(saved * 1000L))
-                    : "never saved";
-            return name + "  \u00b7  " + when + (version.isEmpty() ? "" : "  \u00b7  " + version);
-        }
     }
 
     static final class Snapshot {
-        final String script, store, open;
+        final String script, store, open, pkg, mode;
         final List<Account> accounts;
 
-        Snapshot(String script, String store, String open, List<Account> accounts) {
+        Snapshot(String script, String store, String open, String pkg, String mode,
+                 List<Account> accounts) {
             this.script = script == null ? "" : script;
             this.store = store == null ? "" : store;
             this.open = open == null ? "" : open;
+            this.pkg = pkg == null ? "" : pkg;
+            this.mode = mode == null ? "" : mode;
             this.accounts = accounts;
         }
 
@@ -68,14 +64,21 @@ final class PogoAccounts {
 
         String summary() {
             return "script: " + (script.isEmpty() ? "not found" : script)
-                    + "\naccounts: " + (store.isEmpty() ? "not found" : store);
+                    + "\naccounts: " + (store.isEmpty() ? "not found" : store)
+                    + "\npackage: " + (pkg.isEmpty() ? "not found" : pkg);
         }
     }
 
     private PogoAccounts() {
     }
 
+    private static String mode;
+
     private static final String PROBE =
+            "P=''; for c in $(pm list packages 2>/dev/null | sed 's/package://' | grep -i pokemongo); " +
+            "do [ -d \"/data/data/$c\" ] && P=\"$c\" && break; done; " +
+            "[ -z \"$P\" ] && P=com.nianticlabs.pokemongo; " +
+            "echo \"PKG=$P\"; " +
             "S=''; for c in /data/local/pogo.sh /data/local/bin/pogo.sh " +
             "/data/adb/service.d/pogo.sh /sdcard/pogo.sh; do [ -f \"$c\" ] && S=\"$c\" && break; done; " +
             "[ -z \"$S\" ] && S=$(ls -d /data/local/*pogo*.sh 2>/dev/null | head -1); " +
@@ -89,11 +92,10 @@ final class PogoAccounts {
             "echo \"V=$(cat \"$M/$n.ver\" 2>/dev/null)\"; " +
             "echo \"N=$(cat \"$M/$n.note\" 2>/dev/null)\"; done";
 
-    static String run(String command) {
+    private static String exec(String[] argv) {
         StringBuilder text = new StringBuilder();
         try {
-            Process process = new ProcessBuilder("su", "-c", command)
-                    .redirectErrorStream(true).start();
+            Process process = new ProcessBuilder(argv).redirectErrorStream(true).start();
             BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
             String line;
             while ((line = reader.readLine()) != null) text.append(line).append('\n');
@@ -104,10 +106,27 @@ final class PogoAccounts {
         return text.toString().trim();
     }
 
+    static String run(String command) {
+        if (mode == null) {
+            String master = exec(new String[]{"su", "--mount-master", "-c",
+                    "ls -d /data/data/com.nianticlabs.pokemongo 2>/dev/null"});
+            mode = master.contains("pokemongo") ? "master" : "plain";
+            if (!mode.equals("master")) {
+                String probe = exec(new String[]{"su", "--mount-master", "-c",
+                        "pm list packages 2>/dev/null | grep -i pokemongo | head -1"});
+                if (probe.contains("pokemongo")) mode = "master";
+            }
+        }
+        if (mode.equals("master"))
+            return exec(new String[]{"su", "--mount-master", "-c", command});
+        return exec(new String[]{"su", "-c", command});
+    }
+
     static Snapshot snapshot() {
         String script = "";
         String store = "";
         String open = "";
+        String pkg = "";
         List<Account> accounts = new ArrayList<>();
         String current = null;
         long time = 0;
@@ -115,7 +134,9 @@ final class PogoAccounts {
         String note = "";
         for (String raw : run(PROBE).split("\n")) {
             String line = raw.trim();
-            if (line.startsWith("SCRIPT=")) {
+            if (line.startsWith("PKG=")) {
+                pkg = line.substring(4).trim();
+            } else if (line.startsWith("SCRIPT=")) {
                 script = line.substring(7).trim();
             } else if (line.startsWith("STORE=")) {
                 store = line.substring(6).trim();
@@ -138,12 +159,13 @@ final class PogoAccounts {
         }
         if (current != null)
             accounts.add(new Account(current, time, note, version, current.equals(open)));
-        return new Snapshot(script, store, open, accounts);
+        return new Snapshot(script, store, open, pkg, mode == null ? "" : mode, accounts);
     }
 
-    static String call(String script, String... args) {
-        StringBuilder command = new StringBuilder("sh ");
-        command.append(script.isEmpty() ? "/data/local/pogo.sh" : script);
+    static String call(String pkg, String script, String... args) {
+        StringBuilder command = new StringBuilder("PKG=");
+        command.append(quote(pkg.isEmpty() ? "com.nianticlabs.pokemongo" : pkg));
+        command.append(" sh ").append(script.isEmpty() ? "/data/local/pogo.sh" : script);
         for (String arg : args) command.append(' ').append(quote(arg));
         return run(command.toString());
     }
