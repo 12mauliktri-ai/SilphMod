@@ -373,8 +373,8 @@ static void on_egg(void *object, void *data, const void *m) {
 }
 
 static bool scene_closed(unsigned target, int32_t state) {
-    return state == 0 || (state == 3 && target != SCENE_AR_SAFETY && target !=
-                                                                     SCENE_WEEKLY_FITNESS);
+    (void) target;
+    return state != 0; /* dismissed */
 }
 
 static void scene_complete(Presentation *s, Queued *q) {
@@ -457,7 +457,7 @@ void silph_presentation_drain(void *memory, uint64_t now) {
             uint32_t active = 0;
             if (!silph_managed_target(s->managed, q->object, &fresh) && live(s, fresh)) {
                 s->api.get(fresh, s->state, &active);
-                if (active == 2)error = invoke(s, scene->finish, fresh, NULL, NULL);
+                if (active == 0)error = invoke(s, scene->finish, fresh, NULL, NULL);
             }
         }
         actions++;
@@ -934,10 +934,8 @@ static void setup_evolution(Presentation *s) {
 static void setup_scenes(Presentation *s) {
     s->gui = klass(s, "holo-game.dll", "Niantic.Holoholo.NUI", "GuiController");
     s->alive = field(s, s->gui, "m_CachedPtr", "System.IntPtr");
-    s->state = s->gui ? s->api.field(s->gui, "currentState") : NULL;
-    void *state_class = s->state ? s->api.class_from_type(s->api.field_type(s->state)) : NULL;
-    if (!s->state || (s->api.field_flags(s->state) & 0x50u) || !state_class ||
-        !s->api.is_enum(state_class) || !type(s, s->api.enum_base(state_class), "System.Int32"))
+    s->state = s->gui ? s->api.field(s->gui, "dismissed") : NULL;
+    if (!s->state || (s->api.field_flags(s->state) & 0x50u))
         s->state = NULL;
     s->top = method(s, s->gui, "get_IsVisible", "System.Boolean", 0, NULL);
     const void *opened = method(s, s->gui, "<Start>b__44_0", "System.Void", 0, NULL);
