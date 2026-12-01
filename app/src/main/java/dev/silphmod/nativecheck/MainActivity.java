@@ -108,26 +108,26 @@ public final class MainActivity extends Activity {
         raidRemaining = null;
         if (mode != 6 && mode != 7 && mode != 8 && !NativeSessionWire.validMode(mode)) {
             ui.title("SilphMod", BuildConfig.VERSION_NAME);
-            LinearLayout accountsCard = ui.card("ACCOUNTS");
-            accountsCard.addView(ui.text("Saved game accounts", 23, ModeUi.TEXT));
-            accountsCard.addView(ui.text("Tap a tile to switch \u00b7 pogoswitch", 14, ModeUi.MUTED));
-            ui.button(accountsCard, "Open Accounts", true).setOnClickListener(v -> open(8));
-            LinearLayout enhancer = ui.card("ENHANCER MODE");
-            enhancer.addView(ui.text("Manual play & quick encounters", 23, ModeUi.TEXT));
-            enhancer.addView(ui.text("Throw assistance · Scene skips · Buddy care", 14, ModeUi.MUTED));
-            ui.button(enhancer, "Open Enhancer Mode", true).setOnClickListener(v -> open(5));
-            LinearLayout farmer = ui.card("FARMER");
-            farmer.addView(ui.text("Autocatch & autospin", 23, ModeUi.TEXT));
-            farmer.addView(ui.text("Wild catches · PokéStops · Inventory", 14, ModeUi.MUTED));
-            ui.button(farmer, "Open Farmer", true).setOnClickListener(v -> open(1));
-            LinearLayout kec = ui.card("KECLEON (BETA)");
-            kec.addView(ui.text("Automatic Kecleon search & catch", 23, ModeUi.TEXT));
-            kec.addView(ui.text("Candidate queue · Automatic jumps · IV & shiny filters", 14, ModeUi.MUTED));
-            ui.button(kec, "Open Kecleon (BETA)", false).setOnClickListener(v -> open(2));
-            LinearLayout rocket = ui.card("AUTOROCKET (BETA)");
-            rocket.addView(ui.text("Automatic grunt battles & shadow catches", 23, ModeUi.TEXT));
-            rocket.addView(ui.text("Rocket queue · Team healing · IV & shiny filters", 14, ModeUi.MUTED));
-            ui.button(rocket, "Open AutoRocket (BETA)", false).setOnClickListener(v -> open(3));
+            String[] titles = {"Accounts", "Enhancer", "Farmer", "Kecleon", "AutoRocket", "Settings"};
+            String[] subtitles = {"Switch game account", "Manual play & assists", "Autocatch & autospin",
+                    "Kecleon search (BETA)", "Grunt battles (BETA)", "Theme · engine · backup"};
+            int[] colours = {0xff2196f3, 0xff8b5cf6, 0xff4caf50, 0xffff9800, 0xfff44336, 0xff607d8b};
+            int[] targets = {8, 5, 1, 2, 3, 7};
+            LinearLayout homeRow = null;
+            for (int i = 0; i < titles.length; i++) {
+                if (i % 2 == 0) {
+                    homeRow = ui.row();
+                    ui.page.addView(homeRow);
+                }
+                final int target = targets[i];
+                LinearLayout tile = homeTile(titles[i], subtitles[i], colours[i]);
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
+                int gap = ui.dp(5);
+                params.setMargins(gap, gap, gap, gap);
+                tile.setLayoutParams(params);
+                tile.setOnClickListener(v -> open(target));
+                homeRow.addView(tile);
+            }
             if (!BuildConfig.RAID_API_BASE.isBlank()) {
                 LinearLayout raid = ui.card("AUTORAID");
                 raid.addView(ui.text("Raid battles & automatic catches", 23, ModeUi.TEXT));
@@ -646,6 +646,32 @@ public final class MainActivity extends Activity {
         inputs.put(key, edit);
     }
 
+    private LinearLayout homeTile(String title, String subtitle, int colour) {
+        LinearLayout tile = ui.column();
+        android.graphics.drawable.GradientDrawable shape =
+                new android.graphics.drawable.GradientDrawable();
+        shape.setColor(ModeUi.PANEL);
+        shape.setCornerRadius(ui.dp(18));
+        shape.setStroke(ui.dp(1), ModeUi.LINE);
+        tile.setBackground(shape);
+        tile.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(16));
+
+        View dot = new View(this);
+        android.graphics.drawable.GradientDrawable circle =
+                new android.graphics.drawable.GradientDrawable();
+        circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        circle.setColor(colour);
+        dot.setBackground(circle);
+        tile.addView(dot, new LinearLayout.LayoutParams(ui.dp(30), ui.dp(30)));
+
+        TextView name = ui.text(title, 17, ModeUi.TEXT);
+        name.setTypeface(null, android.graphics.Typeface.BOLD);
+        name.setPadding(0, ui.dp(8), 0, 0);
+        tile.addView(name);
+        tile.addView(ui.text(subtitle, 12, ModeUi.MUTED));
+        return tile;
+    }
+
     private void settingsScreen() {
         LinearLayout engine = ui.card("ENGINE");
         setting(engine, "Action delay", settings.prefs.getInt("delay", 100) + " ms")
@@ -855,6 +881,7 @@ public final class MainActivity extends Activity {
                     int gap = ui.dp(3);
                     params.setMargins(gap, gap, gap, gap);
                     tile.setLayoutParams(params);
+                    row.addView(tile);
                     tile.setOnClickListener(v -> confirmLoad(account.name));
                     tile.setOnLongClickListener(v -> {
                         askDelete(account.name);
