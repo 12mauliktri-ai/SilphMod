@@ -421,7 +421,7 @@ public final class MainActivity extends Activity {
     }
 
     private void render() {
-        if (status == null) return;
+        if (status == null || mode == 7) return;
         if (mode == 6 && raidRemaining != null)
             set(raidRemaining, RaidProgress.remaining(settings.prefs) + " target victories remaining");
         if (mode == 6 && raidLocationClock != null) {
@@ -456,6 +456,7 @@ public final class MainActivity extends Activity {
     }
 
     private static void set(TextView view, String value) {
+        if (view == null) return;
         if (!view.getText().toString().equals(value)) view.setText(value);
     }
 
@@ -661,8 +662,8 @@ public final class MainActivity extends Activity {
                         value = Integer.parseInt(field.getText().toString().trim());
                     } catch (Exception ignored) {
                     }
-                    if (value < 50) value = 50;
-                    if (value > 2000) value = 2000;
+                    if (value < 100) value = 100;
+                    if (value > 3000) value = 3000;
                     settings.prefs.edit().putInt("delay", value).apply();
                     show();
                 }).show();
