@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.os.*;
 import android.provider.Settings;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 
@@ -812,7 +813,44 @@ public final class MainActivity extends Activity {
                         card.addView(row);
                     }
                     PogoAccounts.Account account = accounts.get(i);
-                    Button tile = ui.button(row, account.name, false);
+                    LinearLayout tile = ui.column();
+                    tile.setGravity(Gravity.CENTER_HORIZONTAL);
+                    android.graphics.drawable.GradientDrawable shape =
+                            new android.graphics.drawable.GradientDrawable();
+                    shape.setColor(ModeUi.PANEL);
+                    shape.setCornerRadius(ui.dp(16));
+                    shape.setStroke(ui.dp(account.current ? 2 : 1),
+                            account.current ? ModeUi.ACCENT : ModeUi.LINE);
+                    tile.setBackground(shape);
+                    tile.setPadding(ui.dp(6), ui.dp(10), ui.dp(6), ui.dp(10));
+
+                    TextView avatar = new TextView(this);
+                    avatar.setText(account.initial());
+                    avatar.setTextColor(0xffffffff);
+                    avatar.setTextSize(18);
+                    avatar.setGravity(Gravity.CENTER);
+                    android.graphics.drawable.GradientDrawable circle =
+                            new android.graphics.drawable.GradientDrawable();
+                    circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                    circle.setColor(account.color());
+                    avatar.setBackground(circle);
+                    LinearLayout.LayoutParams avatarParams =
+                            new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44));
+                    tile.addView(avatar, avatarParams);
+
+                    TextView title = ui.text(account.name, 13, ModeUi.TEXT);
+                    title.setGravity(Gravity.CENTER);
+                    title.setMaxLines(1);
+                    tile.addView(title);
+                    TextView when = ui.text(account.when(), 11, ModeUi.MUTED);
+                    when.setGravity(Gravity.CENTER);
+                    tile.addView(when);
+                    if (account.current) {
+                        TextView live = ui.text("\u2713 open now", 11, ModeUi.ACCENT);
+                        live.setGravity(Gravity.CENTER);
+                        tile.addView(live);
+                    }
+
                     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
                     int gap = ui.dp(3);
                     params.setMargins(gap, gap, gap, gap);

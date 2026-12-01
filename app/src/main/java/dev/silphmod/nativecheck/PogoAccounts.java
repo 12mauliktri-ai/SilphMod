@@ -11,16 +11,36 @@ import java.util.Locale;
 /** Manual account switching, driven by pogoswitch's shell script. */
 final class PogoAccounts {
     static final class Account {
+        private static final int[] COLORS = {0xffe91e63, 0xff3f51b5, 0xff009688, 0xffff9800,
+                0xff8e24aa, 0xff2196f3, 0xff4caf50, 0xfff44336};
         final String name;
         final long saved;
         final String note;
         final String version;
+        final boolean current;
 
-        Account(String name, long saved, String note, String version) {
+        Account(String name, long saved, String note, String version, boolean current) {
             this.name = name;
             this.saved = saved;
             this.note = note == null ? "" : note;
             this.version = version == null ? "" : version;
+            this.current = current;
+        }
+
+        int color() {
+            return COLORS[Math.abs(name.hashCode()) % COLORS.length];
+        }
+
+        String initial() {
+            return name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.US);
+        }
+
+        String when() {
+            if (saved <= 0) return "never saved";
+            long days = (System.currentTimeMillis() / 1000L - saved) / 86400L;
+            if (days <= 0) return "used today";
+            if (days == 1) return "used 1 d ago";
+            return "used " + days + " d ago";
         }
 
         String label() {
@@ -62,6 +82,7 @@ final class PogoAccounts {
             "M=/data/local/pogo_meta; " +
             "case \"$D\" in /data/local/pogo_accounts*) M=\"/data/local/pogo_meta${D#/data/local/pogo_accounts}\";; esac; " +
             "echo \"SCRIPT=$S\"; echo \"STORE=$D\"; " +
+            "echo \"CUR=$(cat /data/local/pogo_current${D#/data/local/pogo_accounts} 2>/dev/null)\"; " +
             "for n in $(ls -1 \"$D\" 2>/dev/null); do echo \"ACC=$n\"; " +
             "echo \"T=$(cat \"$M/$n.time\" 2>/dev/null)\"; " +
             "echo \"V=$(cat \"$M/$n.ver\" 2>/dev/null)\"; " +
@@ -85,6 +106,7 @@ final class PogoAccounts {
     static Snapshot snapshot() {
         String script = "";
         String store = "";
+        String open = "";
         List<Account> accounts = new ArrayList<>();
         String current = null;
         long time = 0;
@@ -96,8 +118,11 @@ final class PogoAccounts {
                 script = line.substring(7).trim();
             } else if (line.startsWith("STORE=")) {
                 store = line.substring(6).trim();
+            } else if (line.startsWith("CUR=")) {
+                open = line.substring(4).trim();
             } else if (line.startsWith("ACC=")) {
-                if (current != null) accounts.add(new Account(current, time, note, version));
+                if (current != null)
+                    accounts.add(new Account(current, time, note, version, current.equals(open)));
                 current = line.substring(4).trim();
                 time = 0;
                 version = "";
@@ -110,7 +135,8 @@ final class PogoAccounts {
                 note = line.substring(2).trim();
             }
         }
-        if (current != null) accounts.add(new Account(current, time, note, version));
+        if (current != null)
+            accounts.add(new Account(current, time, note, version, current.equals(open)));
         return new Snapshot(script, store, accounts);
     }
 
