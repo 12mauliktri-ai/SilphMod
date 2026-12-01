@@ -512,6 +512,18 @@ static void exit_state(void *o, const void *m) {
 static void *attempt(void *o, EnhThrow data, const void *m) {
     Enhancer *s = owned();
     ENH_SCOPE(s);
+    if (s && s->config.mode != 5) {
+        /* Farmer: assist the hand-thrown ball and nothing else. */
+        if ((s->config.flags & SILPH_ENH_THROW) && data.ball >= 1 && data.ball <= 8 &&
+            data.ball != 4) {
+            const float sizes[] = {0, 1.1f, .85f, .5f, .05f};
+            data.missed = 0;
+            data.bullseye = 1;
+            data.reticle = sizes[s->config.quality];
+            if (s->config.flags & SILPH_CFG_CURVE)data.spinning = 1;
+        }
+        return attempt_original(o, data, m);
+    }
     bool active = allowed(s) && exact(s, o, s->interaction_class);
     if (active) {
         remember(s, o);
@@ -927,7 +939,8 @@ int silph_enhancer_open(void *memory, size_t size, const SilphManagedApi *base,
                         SilphManagedResolver resolver, void *context, uint32_t offset,
                         const SilphSessionConfig *config, SilphVisualAllowed allow,
                         void *allow_context, SilphVisualAddress address) {
-    if (!memory || size != sizeof(Enhancer) || !base || !resolver || !config || config->mode != 5 ||
+    if (!memory || size != sizeof(Enhancer) || !base || !resolver || !config ||
+        (config->mode != 5 && config->mode != 1) ||
         !allow || !address || current || offset > 120 || offset % 8)
         return 1;
     Enhancer *s = memory;
@@ -1115,6 +1128,7 @@ int silph_enhancer_tick(void *memory, void *read, void *game, void *managed,
     if (!s || s->closed || !out || s->owner != (unsigned) syscall(__NR_gettid) ||
         !silph_schedule_permitted(permit, true))
         return 1;
+    if (s->config.mode != 5) return 0; /* Farmer: the throw hook is all we want */
     s->map = map && !battle;
     display_tick(s, now);
     raid_tick(s, permit, now);

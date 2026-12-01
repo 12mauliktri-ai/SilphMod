@@ -201,6 +201,8 @@ final class NativeSettings {
         if (prefs.getBoolean("showIvNames", true)) c.flags |= NativeSessionWire.IV_NAMES;
         if (prefs.getBoolean("fixLocation", false)) c.flags |= NativeSessionWire.FIX_LOCATION;
         c.flags |= NativeSessionWire.SCENES;
+        if (prefs.getBoolean("enh.throwAssist", true)) c.flags |= NativeSessionWire.ENH_THROW;
+        if (prefs.getBoolean("enh.aimAssist", true)) c.flags |= NativeSessionWire.ENH_AIM;
         if (mode == 1 && prefs.getBoolean("automaticEventActions", true))
             c.flags |= NativeSessionWire.EVENT_ACTIONS;
         if (prefs.getBoolean("extendedManualTransfer", false))
