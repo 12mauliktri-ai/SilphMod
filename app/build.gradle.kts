@@ -52,7 +52,7 @@ android {
         val gitSha = providers.environmentVariable("GITHUB_SHA").orElse("").get().take(7)
         versionCode = 173000 + buildRun
         versionName = if (buildRun > 0) "2.7.6+$buildRun" else "2.7.6"
-        buildConfigField("Int", "BUILD_RUN", "$buildRun")
+        buildConfigField("int", "BUILD_RUN", "$buildRun")
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         buildConfigField("String", "RAID_API_BASE", "\"$raidApi\"")
         ndk { abiFilters += "arm64-v8a" }
