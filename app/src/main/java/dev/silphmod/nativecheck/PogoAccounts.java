@@ -75,14 +75,18 @@ final class PogoAccounts {
     private static String mode;
 
     private static final String PROBE =
+            "DEF=com.nianticlabs.pokemongo; " +
             "P=''; for c in $(pm list packages 2>/dev/null | sed 's/package://' | grep -i pokemongo); " +
             "do [ -d \"/data/data/$c\" ] && P=\"$c\" && break; done; " +
-            "[ -z \"$P\" ] && P=com.nianticlabs.pokemongo; " +
+            "[ -z \"$P\" ] && P=$DEF; " +
+            "SUF=''; [ \"$P\" != \"$DEF\" ] && SUF=\"_$P\"; " +
+            "[ -d \"/data/local/pogo_accounts$SUF\" ] || { P=$DEF; SUF=''; }; " +
             "echo \"PKG=$P\"; " +
             "S=''; for c in /data/local/pogo.sh /data/local/bin/pogo.sh " +
             "/data/adb/service.d/pogo.sh /sdcard/pogo.sh; do [ -f \"$c\" ] && S=\"$c\" && break; done; " +
             "[ -z \"$S\" ] && S=$(ls -d /data/local/*pogo*.sh 2>/dev/null | head -1); " +
-            "D=$(ls -d /data/local/pogo_accounts* 2>/dev/null | head -1); " +
+            "D=\"/data/local/pogo_accounts$SUF\"; " +
+            "[ -d \"$D\" ] || D=$(ls -d /data/local/pogo_accounts* 2>/dev/null | head -1); " +
             "M=/data/local/pogo_meta; " +
             "case \"$D\" in /data/local/pogo_accounts*) M=\"/data/local/pogo_meta${D#/data/local/pogo_accounts}\";; esac; " +
             "echo \"SCRIPT=$S\"; echo \"STORE=$D\"; " +
