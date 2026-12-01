@@ -38,6 +38,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         settings = new NativeSettings(this);
         pendingStart = state == null ? 0 : state.getInt("pendingStart", 0);
+        ModeUi.theme(this);
         getWindow().setStatusBarColor(ModeUi.BG);
         getWindow().setNavigationBarColor(ModeUi.BG);
         getWindow().getDecorView().setSystemUiVisibility(
@@ -653,6 +654,21 @@ public final class MainActivity extends Activity {
                 String.valueOf(settings.prefs.getInt("gridCols", 3)))
                 .setOnClickListener(v -> askColumns());
 
+        LinearLayout theme = ui.card("THEME");
+        int themeMode = settings.prefs.getInt("themeMode", 1);
+        setting(theme, "Appearance", ModeUi.THEME_NAMES[Math.max(0, Math.min(2, themeMode))])
+                .setOnClickListener(v -> askTheme());
+        int accentIdx = settings.prefs.getInt("accentIdx", 0);
+        setting(theme, "Accent",
+                ModeUi.ACCENT_NAMES[Math.max(0, Math.min(ModeUi.ACCENT_NAMES.length - 1, accentIdx))])
+                .setOnClickListener(v -> askAccent());
+
+        LinearLayout backup = ui.card("BACKUP");
+        backup.addView(ui.text("Save your settings to a file and restore them after a reinstall.",
+                14, ModeUi.MUTED));
+        ui.button(backup, "Export settings", false).setOnClickListener(v -> exportSettings());
+        ui.button(backup, "Import settings", false).setOnClickListener(v -> importSettings());
+
         LinearLayout about = ui.card("ABOUT");
         about.addView(ui.text("SilphMod " + BuildConfig.VERSION_NAME, 17, ModeUi.TEXT));
         about.addView(ui.text("build " + BuildConfig.BUILD_RUN + " \u00b7 " + BuildConfig.GIT_SHA,
@@ -677,6 +693,74 @@ public final class MainActivity extends Activity {
                     settings.prefs.edit().putInt("delay", value).apply();
                     show();
                 }).show();
+    }
+
+    private void askTheme() {
+        new AlertDialog.Builder(this).setTitle("Appearance")
+                .setSingleChoiceItems(ModeUi.THEME_NAMES, settings.prefs.getInt("themeMode", 1),
+                        (dialog, which) -> {
+                            settings.prefs.edit().putInt("themeMode", which).apply();
+                            ModeUi.theme(this);
+                            getWindow().setStatusBarColor(ModeUi.BG);
+                            getWindow().setNavigationBarColor(ModeUi.BG);
+                            show();
+                            dialog.dismiss();
+                        })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private void askAccent() {
+        new AlertDialog.Builder(this).setTitle("Accent")
+                .setSingleChoiceItems(ModeUi.ACCENT_NAMES, settings.prefs.getInt("accentIdx", 0),
+                        (dialog, which) -> {
+                            settings.prefs.edit().putInt("accentIdx", which).apply();
+                            ModeUi.theme(this);
+                            show();
+                            dialog.dismiss();
+                        })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private void exportSettings() {
+        new Thread(() -> {
+            String message;
+            try {
+                java.io.File file = SettingsBackup.export(this, settings.prefs);
+                message = "Saved to\n" + file.getAbsolutePath();
+            } catch (Exception error) {
+                message = "Export failed: " + error;
+            }
+            String text = message;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                new AlertDialog.Builder(this).setTitle("Export settings").setMessage(text)
+                        .setPositiveButton("Close", null).show();
+            });
+        }, "silph-backup").start();
+    }
+
+    private void importSettings() {
+        new AlertDialog.Builder(this).setTitle("Import settings")
+                .setMessage("Replaces the current settings with the saved file.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Import", (dialog, which) -> new Thread(() -> {
+                    String message;
+                    try {
+                        int count = SettingsBackup.restore(this, settings.prefs);
+                        message = "Restored " + count + " settings.";
+                    } catch (Exception error) {
+                        message = "Import failed: " + error;
+                    }
+                    String text = message;
+                    runOnUiThread(() -> {
+                        if (isFinishing()) return;
+                        ModeUi.theme(this);
+                        show();
+                        new AlertDialog.Builder(this).setTitle("Import settings").setMessage(text)
+                                .setPositiveButton("Close", null).show();
+                    });
+                }, "silph-restore").start())
+                .show();
     }
 
     private void askColumns() {
