@@ -31,8 +31,41 @@ final class PogoAccounts {
         }
     }
 
+    static final class Snapshot {
+        final String script, store;
+        final List<Account> accounts;
+
+        Snapshot(String script, String store, List<Account> accounts) {
+            this.script = script == null ? "" : script;
+            this.store = store == null ? "" : store;
+            this.accounts = accounts;
+        }
+
+        boolean ready() {
+            return !script.isEmpty();
+        }
+
+        String summary() {
+            return "script: " + (script.isEmpty() ? "not found" : script)
+                    + "\naccounts: " + (store.isEmpty() ? "not found" : store);
+        }
+    }
+
     private PogoAccounts() {
     }
+
+    private static final String PROBE =
+            "S=''; for c in /data/local/pogo.sh /data/local/bin/pogo.sh " +
+            "/data/adb/service.d/pogo.sh /sdcard/pogo.sh; do [ -f \"$c\" ] && S=\"$c\" && break; done; " +
+            "[ -z \"$S\" ] && S=$(ls -d /data/local/*pogo*.sh 2>/dev/null | head -1); " +
+            "D=$(ls -d /data/local/pogo_accounts* 2>/dev/null | head -1); " +
+            "M=/data/local/pogo_meta; " +
+            "case \"$D\" in /data/local/pogo_accounts*) M=\"/data/local/pogo_meta${D#/data/local/pogo_accounts}\";; esac; " +
+            "echo \"SCRIPT=$S\"; echo \"STORE=$D\"; " +
+            "for n in $(ls -1 \"$D\" 2>/dev/null); do echo \"ACC=$n\"; " +
+            "echo \"T=$(cat \"$M/$n.time\" 2>/dev/null)\"; " +
+            "echo \"V=$(cat \"$M/$n.ver\" 2>/dev/null)\"; " +
+            "echo \"N=$(cat \"$M/$n.note\" 2>/dev/null)\"; done";
 
     static String run(String command) {
         StringBuilder text = new StringBuilder();
@@ -49,63 +82,47 @@ final class PogoAccounts {
         return text.toString().trim();
     }
 
-    private static String firstLine(String command) {
-        String out = run(command).trim();
-        int cut = out.indexOf('\n');
-        return cut < 0 ? out : out.substring(0, cut).trim();
-    }
-
-    static String script() {
-        String[] known = {"/data/local/pogo.sh", "/data/local/bin/pogo.sh",
-                "/data/adb/service.d/pogo.sh", "/sdcard/pogo.sh"};
-        for (String path : known) {
-            if (!firstLine("test -f " + path + " && echo yes").isEmpty()) return path;
+    static Snapshot snapshot() {
+        String script = "";
+        String store = "";
+        List<Account> accounts = new ArrayList<>();
+        String current = null;
+        long time = 0;
+        String version = "";
+        String note = "";
+        for (String raw : run(PROBE).split("\n")) {
+            String line = raw.trim();
+            if (line.startsWith("SCRIPT=")) {
+                script = line.substring(7).trim();
+            } else if (line.startsWith("STORE=")) {
+                store = line.substring(6).trim();
+            } else if (line.startsWith("ACC=")) {
+                if (current != null) accounts.add(new Account(current, time, note, version));
+                current = line.substring(4).trim();
+                time = 0;
+                version = "";
+                note = "";
+            } else if (line.startsWith("T=")) {
+                time = number(line.substring(2));
+            } else if (line.startsWith("V=")) {
+                version = line.substring(2).trim();
+            } else if (line.startsWith("N=")) {
+                note = line.substring(2).trim();
+            }
         }
-        String found = firstLine("ls -d /data/local/*pogo*.sh 2>/dev/null | head -1");
-        return found.isEmpty() ? known[0] : found;
+        if (current != null) accounts.add(new Account(current, time, note, version));
+        return new Snapshot(script, store, accounts);
     }
 
-    static boolean available() {
-        return !firstLine("test -f " + script() + " && echo yes").isEmpty();
-    }
-
-    static String store() {
-        String found = firstLine("ls -d /data/local/pogo_accounts* 2>/dev/null | head -1");
-        return found.isEmpty() ? "/data/local/pogo_accounts" : found;
-    }
-
-    private static String meta() {
-        String store = store(), base = "/data/local/pogo_accounts";
-        return store.startsWith(base) ? "/data/local/pogo_meta" + store.substring(base.length())
-                : "/data/local/pogo_meta";
-    }
-
-    static String summary() {
-        return "script: " + script() + "\naccounts: " + store();
-    }
-
-    static String call(String... args) {
-        StringBuilder command = new StringBuilder("sh ").append(script());
+    static String call(String script, String... args) {
+        StringBuilder command = new StringBuilder("sh ");
+        command.append(script.isEmpty() ? "/data/local/pogo.sh" : script);
         for (String arg : args) command.append(' ').append(quote(arg));
         return run(command.toString());
     }
 
     private static String quote(String value) {
         return "'" + value.replace("'", "'\\''") + "'";
-    }
-
-    static List<Account> list() {
-        List<Account> accounts = new ArrayList<>();
-        String names = run("ls -1 " + store() + " 2>/dev/null");
-        for (String raw : names.split("\n")) {
-            String name = raw.trim();
-            if (name.isEmpty()) continue;
-            long saved = number(run("cat " + meta() + "/" + name + ".time 2>/dev/null"));
-            String note = run("cat " + meta() + "/" + name + ".note 2>/dev/null");
-            String version = run("cat " + meta() + "/" + name + ".ver 2>/dev/null");
-            accounts.add(new Account(name, saved, note, version));
-        }
-        return accounts;
     }
 
     private static long number(String text) {

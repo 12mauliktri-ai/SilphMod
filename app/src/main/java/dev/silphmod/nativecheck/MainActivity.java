@@ -18,6 +18,7 @@ import java.util.*;
 public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private NativeSettings settings;
+    private String accountsScript = "";
     private ModeUi ui;
     private int mode, pendingStart;
     private TextView status, details, elapsed, raidLocationClock, raidCooldown, raidRemaining, mightyHint;
@@ -789,12 +790,13 @@ public final class MainActivity extends Activity {
         ui.button(actions, "Save current account", true).setOnClickListener(v -> askSaveName());
         ui.button(actions, "Refresh", false).setOnClickListener(v -> show());
         new Thread(() -> {
-            boolean ready = PogoAccounts.available();
-            List<PogoAccounts.Account> accounts = ready ? PogoAccounts.list() : new ArrayList<>();
-            String summary = PogoAccounts.summary();
+            PogoAccounts.Snapshot snapshot = PogoAccounts.snapshot();
+            accountsScript = snapshot.script;
+            List<PogoAccounts.Account> accounts = snapshot.accounts;
+            String summary = snapshot.summary();
             runOnUiThread(() -> {
                 if (isFinishing() || mode != 8) return;
-                if (!ready) {
+                if (!snapshot.ready()) {
                     hint.setText("pogoswitch script not found.\n\n" + summary);
                     return;
                 }
@@ -830,7 +832,7 @@ public final class MainActivity extends Activity {
                 .setMessage("The saved copy of this account is removed. The account itself is not affected.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete", (dialog, which) -> new Thread(() -> {
-                    String result = PogoAccounts.call("delete", name);
+                    String result = PogoAccounts.call(accountsScript, "delete", name);
                     runOnUiThread(() -> {
                         if (isFinishing()) return;
                         if (!result.isEmpty())
@@ -856,7 +858,7 @@ public final class MainActivity extends Activity {
                         "Stop the SilphMod session first if it is running.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Switch", (dialog, which) -> {
-                    String result = PogoAccounts.call("load", name);
+                    String result = PogoAccounts.call(accountsScript, "load", name);
                     new AlertDialog.Builder(this).setTitle("Switch to " + name)
                             .setMessage(result.isEmpty() ? "Done" : result)
                             .setPositiveButton("Close", null).show();
@@ -877,7 +879,7 @@ public final class MainActivity extends Activity {
                                 .setPositiveButton("Close", null).show();
                         return;
                     }
-                    String result = PogoAccounts.call("save", name);
+                    String result = PogoAccounts.call(accountsScript, "save", name);
                     new AlertDialog.Builder(this).setTitle("Saved " + name)
                             .setMessage(result.isEmpty() ? "Done" : result)
                             .setPositiveButton("Close", null).show();
