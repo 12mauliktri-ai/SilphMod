@@ -95,7 +95,7 @@ public final class NativeSessionWire {
                 for (int j = 0; j < i; j++) require(n != buddyBerries[j]);
             }
             require((flags & ENH_LIGHT_GRAPHICS) == 0 || (flags & ENH_AUTORAID) != 0);
-            require(pid > 1 && ticks > 0 && (sessionHi != 0 || sessionLo != 0) && validMode(mode) && flags >= 0 && (flags & ~(mode == ENHANCER ? (ENH_FAST | ENH_INTRO | ENH_ROCKET | ENH_TELEPORT | ENH_THROW | ENH_AIM | ENH_RAID | ENH_INFO | ENH_TRANSFER | ENH_RAID_HEAL | ENH_AUTORAID | ENH_LIGHT_GRAPHICS | REMOVE_BUDDY | 122865) : mode == ROCKET ? 131071 : mode == FARMER ? (196607 | ENH_TELEPORT) : 65535)) == 0);
+            require(pid > 1 && ticks > 0 && (sessionHi != 0 || sessionLo != 0) && validMode(mode) && flags >= 0 && (flags & ~(mode == ENHANCER ? (ENH_FAST | ENH_INTRO | ENH_ROCKET | ENH_TELEPORT | ENH_THROW | ENH_AIM | ENH_RAID | ENH_INFO | ENH_TRANSFER | ENH_RAID_HEAL | ENH_AUTORAID | ENH_LIGHT_GRAPHICS | REMOVE_BUDDY | 122865) : mode == ROCKET ? 131071 : mode == FARMER ? (196607 | ENH_TELEPORT | ENH_THROW | ENH_AIM) : 65535)) == 0);
             require(quality >= 1 && quality <= 4 && delayMs >= 100 && delayMs <= 3000 && keep >= 0 && keep <= 255 && maxCatches >= 0 && maxCatches <= 50000
                     && maxSpins >= 0 && maxSpins <= 50000 && maxEncounters >= 0 && maxEncounters <= 50000 && filters >= 0 && filters <= (mode == ROCKET ? 31 : 15)
                     && durationMs >= 0 && durationMs <= 86400000 && (durationMs == 0 || durationMs >= 1000));

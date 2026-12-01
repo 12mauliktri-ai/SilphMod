@@ -88,6 +88,7 @@ final class CheckLog {
         JSONObject result = new JSONObject();
         try {
             result.put("version", BuildConfig.VERSION_NAME).put("versionCode", BuildConfig.VERSION_CODE).put("package", BuildConfig.APPLICATION_ID)
+                    .put("buildRun", BuildConfig.BUILD_RUN).put("gitSha", BuildConfig.GIT_SHA)
                     .put("android", Build.VERSION.RELEASE).put("sdk", Build.VERSION.SDK_INT).put("manufacturer", Build.MANUFACTURER)
                     .put("model", Build.MODEL).put("fingerprint", Build.FINGERPRINT).put("abis", new JSONArray(java.util.Arrays.asList(Build.SUPPORTED_ABIS)))
                     .put("nativeLibraryDir", context.getApplicationInfo().nativeLibraryDir);

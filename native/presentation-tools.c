@@ -192,6 +192,8 @@ static void fail(Presentation *s, uint32_t feature, uint32_t stage) {
     s->available &= ~feature;
     s->failed |= feature;
     s->stage = stage;
+    __android_log_print(ANDROID_LOG_INFO, "SilphEnhancer",
+                        "presentation feature=%u unsupported stage=%u", feature, stage);
 }
 
 static void *klass(Presentation *s, const char *assembly, const char *space, const char *name) {
@@ -930,7 +932,7 @@ static void setup_evolution(Presentation *s) {
 }
 
 static void setup_scenes(Presentation *s) {
-    s->gui = klass(s, "holo-game.dll", "Niantic.Holoholo.NUI", "GuiController");
+    s->gui = klass(s, "holo-game-core.dll", "Niantic.Holoholo.NUI", "GuiController");
     s->alive = field(s, s->gui, "m_CachedPtr", "System.IntPtr");
     s->state = s->gui ? s->api.field(s->gui, "currentState") : NULL;
     void *state_class = s->state ? s->api.class_from_type(s->api.field_type(s->state)) : NULL;

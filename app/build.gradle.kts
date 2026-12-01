@@ -48,8 +48,12 @@ android {
         applicationId = "dev.rootcatch.ugphonetest"
         minSdk = 29
         targetSdk = 36
-        versionCode = 173
-        versionName = "2.7.6"
+        val buildRun = providers.environmentVariable("GITHUB_RUN_NUMBER").orElse("0").get().toIntOrNull() ?: 0
+        val gitSha = providers.environmentVariable("GITHUB_SHA").orElse("").get().take(7)
+        versionCode = 173000 + buildRun
+        versionName = if (buildRun > 0) "2.7.6+$buildRun" else "2.7.6"
+        buildConfigField("int", "BUILD_RUN", "$buildRun")
+        buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         buildConfigField("String", "RAID_API_BASE", "\"$raidApi\"")
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
