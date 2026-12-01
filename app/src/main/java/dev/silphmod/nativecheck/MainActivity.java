@@ -134,10 +134,6 @@ public final class MainActivity extends Activity {
                 raid.addView(ui.text("28 cities · Free & premium passes · Team care", 14, ModeUi.MUTED));
                 ui.button(raid, "Open AutoRaid", false).setOnClickListener(v -> open(6));
             }
-            LinearLayout settingsCard = ui.card("SETTINGS");
-            settingsCard.addView(ui.text("Accounts & engine", 23, ModeUi.TEXT));
-            settingsCard.addView(ui.text("Account switching \u00b7 action delay \u00b7 about", 14, ModeUi.MUTED));
-            ui.button(settingsCard, "Open Settings", false).setOnClickListener(v -> open(7));
             ui.show();
             return;
         }
@@ -829,7 +825,7 @@ public final class MainActivity extends Activity {
                 }
                 hint.setText(accounts.isEmpty()
                         ? "No saved accounts yet. Use Save current account."
-                        : summary);
+                        : accounts.size() + (accounts.size() == 1 ? " account saved" : " accounts saved"));
                 if (accounts.isEmpty()) return;
                 LinearLayout row = null;
                 int columns = Math.max(1, Math.min(4, settings.prefs.getInt("gridCols", 3)));
