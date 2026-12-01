@@ -103,8 +103,12 @@ public final class MainActivity extends Activity {
         raidLocationClock = null;
         raidCooldown = null;
         raidRemaining = null;
-        if (mode != 6 && mode != 7 && !NativeSessionWire.validMode(mode)) {
+        if (mode != 6 && mode != 7 && mode != 8 && !NativeSessionWire.validMode(mode)) {
             ui.title("SilphMod", BuildConfig.VERSION_NAME);
+            LinearLayout accountsCard = ui.card("ACCOUNTS");
+            accountsCard.addView(ui.text("Saved game accounts", 23, ModeUi.TEXT));
+            accountsCard.addView(ui.text("Tap a tile to switch \u00b7 pogoswitch", 14, ModeUi.MUTED));
+            ui.button(accountsCard, "Open Accounts", true).setOnClickListener(v -> open(8));
             LinearLayout enhancer = ui.card("ENHANCER MODE");
             enhancer.addView(ui.text("Manual play & quick encounters", 23, ModeUi.TEXT));
             enhancer.addView(ui.text("Throw assistance · Scene skips · Buddy care", 14, ModeUi.MUTED));
@@ -138,7 +142,7 @@ public final class MainActivity extends Activity {
             mode = 0;
             show();
         });
-        ui.title(mode == 7 ? "Settings" : mode == 6 ? "AutoRaid" : mode == 5 ? "Enhancer Mode" : mode == 1 ? "Farmer" : mode == 2 ? "Kecleon (BETA)" : "AutoRocket (BETA)", "SilphMod");
+        ui.title(mode == 8 ? "Accounts" : mode == 7 ? "Settings" : mode == 6 ? "AutoRaid" : mode == 5 ? "Enhancer Mode" : mode == 1 ? "Farmer" : mode == 2 ? "Kecleon (BETA)" : "AutoRocket (BETA)", "SilphMod");
         status = ui.text(CheckService.view.status, 17, ModeUi.ACCENT);
         ui.page.addView(status);
         if (mode == 5) {
@@ -158,6 +162,11 @@ public final class MainActivity extends Activity {
         }
         if (mode == 7) {
             settingsScreen();
+            ui.show();
+            return;
+        }
+        if (mode == 8) {
+            accountsScreen();
             ui.show();
             return;
         }
@@ -424,7 +433,7 @@ public final class MainActivity extends Activity {
     }
 
     private void render() {
-        if (status == null || mode == 7) return;
+        if (status == null || mode == 7 || mode == 8) return;
         if (mode == 6 && raidRemaining != null)
             set(raidRemaining, RaidProgress.remaining(settings.prefs) + " target victories remaining");
         if (mode == 6 && raidLocationClock != null) {
@@ -635,11 +644,6 @@ public final class MainActivity extends Activity {
     }
 
     private void settingsScreen() {
-        LinearLayout accounts = ui.card("ACCOUNTS");
-        accounts.addView(ui.text("Save and switch game accounts", 23, ModeUi.TEXT));
-        accounts.addView(ui.text("Uses pogoswitch \u00b7 stops the game while switching", 14, ModeUi.MUTED));
-        ui.button(accounts, "Manage accounts", false).setOnClickListener(v -> showAccounts());
-
         LinearLayout engine = ui.card("ENGINE");
         setting(engine, "Action delay", settings.prefs.getInt("delay", 100) + " ms")
                 .setOnClickListener(v -> askDelay());
@@ -672,29 +676,65 @@ public final class MainActivity extends Activity {
                 }).show();
     }
 
-    private void showAccounts() {
-        if (!PogoAccounts.available()) {
-            new AlertDialog.Builder(this).setTitle("Accounts")
-                    .setMessage("pogoswitch script not found.\n\nLooked in /data/local, " +
-                            "/data/local/bin, /data/adb/service.d and /sdcard.\n\n" +
-                            PogoAccounts.summary())
-                    .setPositiveButton("Close", null).show();
-            return;
-        }
-        List<PogoAccounts.Account> accounts = PogoAccounts.list();
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        int pad = Math.round(16 * getResources().getDisplayMetrics().density);
-        list.setPadding(pad, pad, pad, pad);
-        if (accounts.isEmpty()) list.addView(ui.text("No saved accounts yet.", 14, ModeUi.MUTED));
-        for (PogoAccounts.Account account : accounts) {
-            ui.button(list, account.label(), false).setOnClickListener(v -> confirmLoad(account.name));
-        }
-        ui.button(list, "Save current account", true).setOnClickListener(v -> askSaveName());
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(list);
-        new AlertDialog.Builder(this).setTitle("Accounts").setView(scroll)
-                .setPositiveButton("Close", null).show();
+    private void accountsScreen() {
+        LinearLayout card = ui.card("SAVED ACCOUNTS");
+        TextView hint = ui.text("Looking for accounts\u2026", 14, ModeUi.MUTED);
+        card.addView(hint);
+        ui.space(ui.page, 8);
+        LinearLayout actions = ui.card("MANAGE");
+        ui.button(actions, "Save current account", true).setOnClickListener(v -> askSaveName());
+        ui.button(actions, "Refresh", false).setOnClickListener(v -> show());
+        new Thread(() -> {
+            boolean ready = PogoAccounts.available();
+            List<PogoAccounts.Account> accounts = ready ? PogoAccounts.list() : new ArrayList<>();
+            String summary = PogoAccounts.summary();
+            runOnUiThread(() -> {
+                if (isFinishing() || mode != 8) return;
+                if (!ready) {
+                    hint.setText("pogoswitch script not found.\n\n" + summary);
+                    return;
+                }
+                hint.setText(accounts.isEmpty()
+                        ? "No saved accounts yet. Use Save current account."
+                        : summary);
+                if (accounts.isEmpty()) return;
+                LinearLayout row = null;
+                for (int i = 0; i < accounts.size(); i++) {
+                    if (i % 4 == 0) {
+                        row = ui.row();
+                        card.addView(row);
+                    }
+                    PogoAccounts.Account account = accounts.get(i);
+                    Button tile = ui.button(row, account.name, false);
+                    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
+                    int gap = ui.dp(3);
+                    params.setMargins(gap, gap, gap, gap);
+                    tile.setLayoutParams(params);
+                    tile.setOnClickListener(v -> confirmLoad(account.name));
+                    tile.setOnLongClickListener(v -> {
+                        askDelete(account.name);
+                        return true;
+                    });
+                }
+            });
+        }, "silph-accounts").start();
+    }
+
+    private void askDelete(String name) {
+        new AlertDialog.Builder(this).setTitle("Delete " + name + "?")
+                .setMessage("The saved copy of this account is removed. The account itself is not affected.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (dialog, which) -> new Thread(() -> {
+                    String result = PogoAccounts.call("delete", name);
+                    runOnUiThread(() -> {
+                        if (isFinishing()) return;
+                        if (!result.isEmpty())
+                            new AlertDialog.Builder(this).setTitle("Delete " + name)
+                                    .setMessage(result).setPositiveButton("Close", null).show();
+                        show();
+                    });
+                }, "silph-accounts-delete").start())
+                .show();
     }
 
     private void confirmLoad(String name) {
