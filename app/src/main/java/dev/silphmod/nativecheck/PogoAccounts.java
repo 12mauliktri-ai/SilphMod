@@ -52,12 +52,13 @@ final class PogoAccounts {
     }
 
     static final class Snapshot {
-        final String script, store;
+        final String script, store, open;
         final List<Account> accounts;
 
-        Snapshot(String script, String store, List<Account> accounts) {
+        Snapshot(String script, String store, String open, List<Account> accounts) {
             this.script = script == null ? "" : script;
             this.store = store == null ? "" : store;
+            this.open = open == null ? "" : open;
             this.accounts = accounts;
         }
 
@@ -137,7 +138,7 @@ final class PogoAccounts {
         }
         if (current != null)
             accounts.add(new Account(current, time, note, version, current.equals(open)));
-        return new Snapshot(script, store, accounts);
+        return new Snapshot(script, store, open, accounts);
     }
 
     static String call(String script, String... args) {

@@ -20,6 +20,10 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private NativeSettings settings;
     private String accountsScript = "";
+    private String accountsOpen = "";
+    private String accountsQuery = "";
+    private LinearLayout accountsGrid;
+    private final List<PogoAccounts.Account> accountsAll = new ArrayList<>();
     private ModeUi ui;
     private int mode, pendingStart;
     private TextView status, details, elapsed, raidLocationClock, raidCooldown, raidRemaining, mightyHint;
@@ -114,8 +118,9 @@ public final class MainActivity extends Activity {
             int[] colours = {0xff2196f3, 0xff8b5cf6, 0xff4caf50, 0xffff9800, 0xfff44336, 0xff607d8b};
             int[] targets = {8, 5, 1, 2, 3, 7};
             LinearLayout homeRow = null;
+            int homeColumns = Math.max(1, Math.min(4, settings.prefs.getInt("gridCols", 3)));
             for (int i = 0; i < titles.length; i++) {
-                if (i % 2 == 0) {
+                if (i % homeColumns == 0) {
                     homeRow = ui.row();
                     ui.page.addView(homeRow);
                 }
@@ -805,36 +810,79 @@ public final class MainActivity extends Activity {
     }
 
     private void accountsScreen() {
-        LinearLayout card = ui.card("SAVED ACCOUNTS");
+        LinearLayout head = ui.card("ACCOUNTS");
         TextView hint = ui.text("Looking for accounts\u2026", 14, ModeUi.MUTED);
-        card.addView(hint);
+        head.addView(hint);
+        String previous = settings.prefs.getString("prevAccount", "");
+        if (!previous.isEmpty() && !previous.equals(accountsOpen)) {
+            ui.button(head, "\u21ba  Swap back to " + previous, false)
+                    .setOnClickListener(v -> confirmLoad(previous));
+        }
+        EditText search = new EditText(this);
+        search.setHint("Search accounts");
+        search.setSingleLine(true);
+        search.setText(accountsQuery);
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {
+            }
+
+            public void onTextChanged(CharSequence text, int start, int before, int count) {
+            }
+
+            public void afterTextChanged(android.text.Editable text) {
+                accountsQuery = text.toString().trim();
+                renderAccounts();
+            }
+        });
+        head.addView(search);
         ui.space(ui.page, 8);
         LinearLayout actions = ui.card("MANAGE");
         ui.button(actions, "Save current account", true).setOnClickListener(v -> askSaveName());
         ui.button(actions, "Refresh", false).setOnClickListener(v -> show());
+        LinearLayout card = ui.card("SAVED ACCOUNTS");
+        accountsGrid = card;
         new Thread(() -> {
             PogoAccounts.Snapshot snapshot = PogoAccounts.snapshot();
             accountsScript = snapshot.script;
-            List<PogoAccounts.Account> accounts = snapshot.accounts;
-            String summary = snapshot.summary();
+            accountsOpen = snapshot.open;
             runOnUiThread(() -> {
                 if (isFinishing() || mode != 8) return;
                 if (!snapshot.ready()) {
-                    hint.setText("pogoswitch script not found.\n\n" + summary);
+                    hint.setText("pogoswitch script not found.\n\n" + snapshot.summary());
                     return;
                 }
-                hint.setText(accounts.isEmpty()
+                accountsAll.clear();
+                accountsAll.addAll(snapshot.accounts);
+                hint.setText(accountsAll.isEmpty()
                         ? "No saved accounts yet. Use Save current account."
-                        : accounts.size() + (accounts.size() == 1 ? " account saved" : " accounts saved"));
-                if (accounts.isEmpty()) return;
-                LinearLayout row = null;
-                int columns = Math.max(1, Math.min(4, settings.prefs.getInt("gridCols", 3)));
-                for (int i = 0; i < accounts.size(); i++) {
-                    if (i % columns == 0) {
-                        row = ui.row();
-                        card.addView(row);
-                    }
-                    PogoAccounts.Account account = accounts.get(i);
+                        : accountsAll.size() + (accountsAll.size() == 1 ? " account saved" : " accounts saved"));
+                renderAccounts();
+            });
+        }, "silph-accounts").start();
+    }
+
+    private void renderAccounts() {
+        if (accountsGrid == null) return;
+        accountsGrid.removeAllViews();
+        String query = accountsQuery.toLowerCase(Locale.US);
+        List<PogoAccounts.Account> shown = new ArrayList<>();
+        for (PogoAccounts.Account account : accountsAll)
+            if (query.isEmpty() || account.name.toLowerCase(Locale.US).contains(query))
+                shown.add(account);
+        if (shown.isEmpty()) {
+            accountsGrid.addView(ui.text(accountsAll.isEmpty() ? "No saved accounts yet."
+                    : "No account matches \"" + accountsQuery + "\"", 14, ModeUi.MUTED));
+            return;
+        }
+        LinearLayout row = null;
+        int columns = Math.max(1, Math.min(4, settings.prefs.getInt("gridCols", 3)));
+        for (int i = 0; i < shown.size(); i++) {
+            if (i % columns == 0) {
+                row = ui.row();
+                accountsGrid.addView(row);
+            }
+            {
+                    PogoAccounts.Account account = shown.get(i);
                     LinearLayout tile = ui.column();
                     tile.setGravity(Gravity.CENTER_HORIZONTAL);
                     android.graphics.drawable.GradientDrawable shape =
@@ -883,9 +931,8 @@ public final class MainActivity extends Activity {
                         askDelete(account.name);
                         return true;
                     });
-                }
-            });
-        }, "silph-accounts").start();
+            }
+        }
     }
 
     private void askDelete(String name) {
@@ -919,6 +966,8 @@ public final class MainActivity extends Activity {
                         "Stop the SilphMod session first if it is running.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Switch", (dialog, which) -> {
+                    if (!accountsOpen.isEmpty())
+                        settings.prefs.edit().putString("prevAccount", accountsOpen).apply();
                     String result = PogoAccounts.call(accountsScript, "load", name);
                     new AlertDialog.Builder(this).setTitle("Switch to " + name)
                             .setMessage(result.isEmpty() ? "Done" : result)
