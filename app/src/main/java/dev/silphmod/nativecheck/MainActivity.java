@@ -118,7 +118,7 @@ public final class MainActivity extends Activity {
             int[] colours = {0xff2196f3, 0xff8b5cf6, 0xff4caf50, 0xffff9800, 0xfff44336, 0xff607d8b};
             int[] targets = {8, 5, 1, 2, 3, 7};
             LinearLayout homeRow = null;
-            int homeColumns = Math.max(1, Math.min(4, settings.prefs.getInt("gridCols", 3)));
+            int homeColumns = Math.max(1, Math.min(4, settings.prefs.getInt("homeCols", 2)));
             for (int i = 0; i < titles.length; i++) {
                 if (i % homeColumns == 0) {
                     homeRow = ui.row();
@@ -681,7 +681,10 @@ public final class MainActivity extends Activity {
                 14, ModeUi.MUTED));
         setting(engine, "Account grid columns",
                 String.valueOf(settings.prefs.getInt("gridCols", 3)))
-                .setOnClickListener(v -> askColumns());
+                .setOnClickListener(v -> askColumns("gridCols", 3));
+        setting(engine, "Home grid columns",
+                String.valueOf(settings.prefs.getInt("homeCols", 2)))
+                .setOnClickListener(v -> askColumns("homeCols", 2));
 
         LinearLayout theme = ui.card("THEME");
         int themeMode = settings.prefs.getInt("themeMode", 1);
@@ -792,19 +795,31 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
-    private void askColumns() {
+    private String switchMessage(String result) {
+        if (result.isEmpty()) return "Switched.";
+        if (result.contains("No such file or directory") && result.contains("pokemongo"))
+            return "The game's data folder was not found.\n\n"
+                    + "Pokemon GO may not be installed, or it is installed under a different "
+                    + "package name.\n\nCheck in Termux:\n"
+                    + "su -c \"ls -ld /data/data/com.nianticlabs.pokemongo\"";
+        if (result.contains("Permission denied"))
+            return "Root access was refused while swapping the data folder.";
+        return result;
+    }
+
+    private void askColumns(String key, int fallback) {
         EditText field = new EditText(this);
         field.setInputType(InputType.TYPE_CLASS_NUMBER);
-        field.setText(String.valueOf(settings.prefs.getInt("gridCols", 3)));
-        new AlertDialog.Builder(this).setTitle("Account grid columns (1 to 4)").setView(field)
+        field.setText(String.valueOf(settings.prefs.getInt(key, fallback)));
+        new AlertDialog.Builder(this).setTitle("Columns (1 to 4)").setView(field)
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Save", (dialog, which) -> {
-                    int value = 3;
+                    int value = fallback;
                     try {
                         value = Integer.parseInt(field.getText().toString().trim());
                     } catch (Exception ignored) {
                     }
-                    settings.prefs.edit().putInt("gridCols", Math.max(1, Math.min(4, value))).apply();
+                    settings.prefs.edit().putInt(key, Math.max(1, Math.min(4, value))).apply();
                     show();
                 }).show();
     }
@@ -822,6 +837,15 @@ public final class MainActivity extends Activity {
         search.setHint("Search accounts");
         search.setSingleLine(true);
         search.setText(accountsQuery);
+        search.setTextColor(ModeUi.TEXT);
+        search.setHintTextColor(ModeUi.MUTED);
+        android.graphics.drawable.GradientDrawable field =
+                new android.graphics.drawable.GradientDrawable();
+        field.setColor(ModeUi.BG);
+        field.setCornerRadius(ui.dp(12));
+        field.setStroke(ui.dp(1), ModeUi.LINE);
+        search.setBackground(field);
+        search.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         search.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence text, int start, int count, int after) {
             }
@@ -970,7 +994,7 @@ public final class MainActivity extends Activity {
                         settings.prefs.edit().putString("prevAccount", accountsOpen).apply();
                     String result = PogoAccounts.call(accountsScript, "load", name);
                     new AlertDialog.Builder(this).setTitle("Switch to " + name)
-                            .setMessage(result.isEmpty() ? "Done" : result)
+                            .setMessage(switchMessage(result))
                             .setPositiveButton("Close", null).show();
                 }).show();
     }
