@@ -1,7 +1,6 @@
 package dev.silphmod.nativecheck;
 
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.InputStreamReader;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -35,18 +34,6 @@ final class PogoAccounts {
     private PogoAccounts() {
     }
 
-    static String script() {
-        String[] candidates = {"/data/local/pogo.sh", "/data/local/pogo_accounts/pogo.sh"};
-        for (String path : candidates) {
-            if (new File(path).exists()) return path;
-        }
-        return candidates[0];
-    }
-
-    static boolean available() {
-        return new File(script()).exists();
-    }
-
     static String run(String command) {
         StringBuilder text = new StringBuilder();
         try {
@@ -62,6 +49,41 @@ final class PogoAccounts {
         return text.toString().trim();
     }
 
+    private static String firstLine(String command) {
+        String out = run(command).trim();
+        int cut = out.indexOf('\n');
+        return cut < 0 ? out : out.substring(0, cut).trim();
+    }
+
+    static String script() {
+        String[] known = {"/data/local/pogo.sh", "/data/local/bin/pogo.sh",
+                "/data/adb/service.d/pogo.sh", "/sdcard/pogo.sh"};
+        for (String path : known) {
+            if (!firstLine("test -f " + path + " && echo yes").isEmpty()) return path;
+        }
+        String found = firstLine("ls -d /data/local/*pogo*.sh 2>/dev/null | head -1");
+        return found.isEmpty() ? known[0] : found;
+    }
+
+    static boolean available() {
+        return !firstLine("test -f " + script() + " && echo yes").isEmpty();
+    }
+
+    static String store() {
+        String found = firstLine("ls -d /data/local/pogo_accounts* 2>/dev/null | head -1");
+        return found.isEmpty() ? "/data/local/pogo_accounts" : found;
+    }
+
+    private static String meta() {
+        String store = store(), base = "/data/local/pogo_accounts";
+        return store.startsWith(base) ? "/data/local/pogo_meta" + store.substring(base.length())
+                : "/data/local/pogo_meta";
+    }
+
+    static String summary() {
+        return "script: " + script() + "\naccounts: " + store();
+    }
+
     static String call(String... args) {
         StringBuilder command = new StringBuilder("sh ").append(script());
         for (String arg : args) command.append(' ').append(quote(arg));
@@ -74,13 +96,13 @@ final class PogoAccounts {
 
     static List<Account> list() {
         List<Account> accounts = new ArrayList<>();
-        String names = run("ls -1 /data/local/pogo_accounts 2>/dev/null");
+        String names = run("ls -1 " + store() + " 2>/dev/null");
         for (String raw : names.split("\n")) {
             String name = raw.trim();
             if (name.isEmpty()) continue;
-            long saved = number(run("cat /data/local/pogo_meta/" + name + ".time 2>/dev/null"));
-            String note = run("cat /data/local/pogo_meta/" + name + ".note 2>/dev/null");
-            String version = run("cat /data/local/pogo_meta/" + name + ".ver 2>/dev/null");
+            long saved = number(run("cat " + meta() + "/" + name + ".time 2>/dev/null"));
+            String note = run("cat " + meta() + "/" + name + ".note 2>/dev/null");
+            String version = run("cat " + meta() + "/" + name + ".ver 2>/dev/null");
             accounts.add(new Account(name, saved, note, version));
         }
         return accounts;

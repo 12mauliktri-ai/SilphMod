@@ -675,7 +675,9 @@ public final class MainActivity extends Activity {
     private void showAccounts() {
         if (!PogoAccounts.available()) {
             new AlertDialog.Builder(this).setTitle("Accounts")
-                    .setMessage("pogoswitch is not installed.\n\nExpected /data/local/pogo.sh")
+                    .setMessage("pogoswitch script not found.\n\nLooked in /data/local, " +
+                            "/data/local/bin, /data/adb/service.d and /sdcard.\n\n" +
+                            PogoAccounts.summary())
                     .setPositiveButton("Close", null).show();
             return;
         }
