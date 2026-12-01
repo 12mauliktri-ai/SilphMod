@@ -937,8 +937,8 @@ static void setup_scenes(Presentation *s) {
     if (!s->state || (s->api.field_flags(s->state) & 0x50u) || !state_class ||
         !s->api.is_enum(state_class) || !type(s, s->api.enum_base(state_class), "System.Int32"))
         s->state = NULL;
-    s->top = method(s, s->gui, "get_IsTopGui", "System.Boolean", 0, NULL);
-    const void *opened = method(s, s->gui, "<Open>b__84_2", "System.Void", 0, NULL);
+    s->top = method(s, s->gui, "get_IsVisible", "System.Boolean", 0, NULL);
+    const void *opened = method(s, s->gui, "<Start>b__44_0", "System.Void", 0, NULL);
     if (!s->gui || !s->alive || !s->state || !s->top || !opened) {
         fail(s, SILPH_PRESENT_SCENES, 100);
         return;
