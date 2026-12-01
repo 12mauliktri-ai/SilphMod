@@ -100,7 +100,7 @@ public final class MainActivity extends Activity {
         raidLocationClock = null;
         raidCooldown = null;
         raidRemaining = null;
-        if (mode != 6 && !NativeSessionWire.validMode(mode)) {
+        if (mode != 6 && mode != 7 && !NativeSessionWire.validMode(mode)) {
             ui.title("SilphMod", BuildConfig.VERSION_NAME);
             LinearLayout enhancer = ui.card("ENHANCER MODE");
             enhancer.addView(ui.text("Manual play & quick encounters", 23, ModeUi.TEXT));
@@ -124,6 +124,10 @@ public final class MainActivity extends Activity {
                 raid.addView(ui.text("28 cities · Free & premium passes · Team care", 14, ModeUi.MUTED));
                 ui.button(raid, "Open AutoRaid", false).setOnClickListener(v -> open(6));
             }
+            LinearLayout settingsCard = ui.card("SETTINGS");
+            settingsCard.addView(ui.text("Accounts & engine", 23, ModeUi.TEXT));
+            settingsCard.addView(ui.text("Account switching \u00b7 action delay \u00b7 about", 14, ModeUi.MUTED));
+            ui.button(settingsCard, "Open Settings", false).setOnClickListener(v -> open(7));
             ui.show();
             return;
         }
@@ -131,7 +135,7 @@ public final class MainActivity extends Activity {
             mode = 0;
             show();
         });
-        ui.title(mode == 6 ? "AutoRaid" : mode == 5 ? "Enhancer Mode" : mode == 1 ? "Farmer" : mode == 2 ? "Kecleon (BETA)" : "AutoRocket (BETA)", "SilphMod");
+        ui.title(mode == 7 ? "Settings" : mode == 6 ? "AutoRaid" : mode == 5 ? "Enhancer Mode" : mode == 1 ? "Farmer" : mode == 2 ? "Kecleon (BETA)" : "AutoRocket (BETA)", "SilphMod");
         status = ui.text(CheckService.view.status, 17, ModeUi.ACCENT);
         ui.page.addView(status);
         if (mode == 5) {
@@ -147,6 +151,11 @@ public final class MainActivity extends Activity {
             serviceControls();
             ui.show();
             render();
+            return;
+        }
+        if (mode == 7) {
+            settingsScreen();
+            ui.show();
             return;
         }
         elapsed = ui.text("00:00:00", 16, ModeUi.MUTED);
@@ -619,6 +628,101 @@ public final class MainActivity extends Activity {
         edit.setContentDescription(title);
         page.addView(edit);
         inputs.put(key, edit);
+    }
+
+    private void settingsScreen() {
+        LinearLayout accounts = ui.card("ACCOUNTS");
+        accounts.addView(ui.text("Save and switch game accounts", 23, ModeUi.TEXT));
+        accounts.addView(ui.text("Uses pogoswitch \u00b7 stops the game while switching", 14, ModeUi.MUTED));
+        ui.button(accounts, "Manage accounts", false).setOnClickListener(v -> showAccounts());
+
+        LinearLayout engine = ui.card("ENGINE");
+        setting(engine, "Action delay", settings.prefs.getInt("delay", 100) + " ms")
+                .setOnClickListener(v -> askDelay());
+        engine.addView(ui.text("Wait between game actions. Higher is slower but gentler.",
+                14, ModeUi.MUTED));
+
+        LinearLayout about = ui.card("ABOUT");
+        about.addView(ui.text("SilphMod " + BuildConfig.VERSION_NAME, 17, ModeUi.TEXT));
+        about.addView(ui.text("build " + BuildConfig.BUILD_RUN + " \u00b7 " + BuildConfig.GIT_SHA,
+                13, ModeUi.MUTED));
+        about.addView(ui.text("Pokemon GO 0.439.0", 13, ModeUi.MUTED));
+    }
+
+    private void askDelay() {
+        EditText field = new EditText(this);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        field.setText(String.valueOf(settings.prefs.getInt("delay", 100)));
+        new AlertDialog.Builder(this).setTitle("Action delay (ms)").setView(field)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    int value = 100;
+                    try {
+                        value = Integer.parseInt(field.getText().toString().trim());
+                    } catch (Exception ignored) {
+                    }
+                    if (value < 50) value = 50;
+                    if (value > 2000) value = 2000;
+                    settings.prefs.edit().putInt("delay", value).apply();
+                    show();
+                }).show();
+    }
+
+    private void showAccounts() {
+        if (!PogoAccounts.available()) {
+            new AlertDialog.Builder(this).setTitle("Accounts")
+                    .setMessage("pogoswitch is not installed.\n\nExpected /data/local/pogo.sh")
+                    .setPositiveButton("Close", null).show();
+            return;
+        }
+        List<PogoAccounts.Account> accounts = PogoAccounts.list();
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(16 * getResources().getDisplayMetrics().density);
+        list.setPadding(pad, pad, pad, pad);
+        if (accounts.isEmpty()) list.addView(ui.text("No saved accounts yet.", 14, ModeUi.MUTED));
+        for (PogoAccounts.Account account : accounts) {
+            ui.button(list, account.label(), false).setOnClickListener(v -> confirmLoad(account.name));
+        }
+        ui.button(list, "Save current account", true).setOnClickListener(v -> askSaveName());
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(list);
+        new AlertDialog.Builder(this).setTitle("Accounts").setView(scroll)
+                .setPositiveButton("Close", null).show();
+    }
+
+    private void confirmLoad(String name) {
+        new AlertDialog.Builder(this).setTitle("Switch to " + name + "?")
+                .setMessage("The game will be closed, its data swapped, then reopened.\n\n" +
+                        "Stop the SilphMod session first if it is running.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Switch", (dialog, which) -> {
+                    String result = PogoAccounts.call("load", name);
+                    new AlertDialog.Builder(this).setTitle("Switch to " + name)
+                            .setMessage(result.isEmpty() ? "Done" : result)
+                            .setPositiveButton("Close", null).show();
+                }).show();
+    }
+
+    private void askSaveName() {
+        EditText field = new EditText(this);
+        field.setHint("account name");
+        field.setInputType(InputType.TYPE_CLASS_TEXT);
+        new AlertDialog.Builder(this).setTitle("Save current account").setView(field)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    String name = field.getText().toString().trim();
+                    if (name.isEmpty() || name.contains("/") || name.contains(" ")) {
+                        new AlertDialog.Builder(this).setTitle("Save account")
+                                .setMessage("Use a name without spaces or slashes.")
+                                .setPositiveButton("Close", null).show();
+                        return;
+                    }
+                    String result = PogoAccounts.call("save", name);
+                    new AlertDialog.Builder(this).setTitle("Saved " + name)
+                            .setMessage(result.isEmpty() ? "Done" : result)
+                            .setPositiveButton("Close", null).show();
+                }).show();
     }
 
     private void raidSettings() {

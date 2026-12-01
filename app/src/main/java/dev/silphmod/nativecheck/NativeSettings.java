@@ -294,7 +294,7 @@ final class NativeSettings {
             throw new IllegalArgumentException("Select a catch filter");
         NativeSessionWire.Config c = new NativeSessionWire.Config();
         c.mode = 5;
-        c.delayMs = 100;
+        c.delayMs = prefs.getInt("delay", 100);
         c.quality = prefs.getInt("raid.quality", 4);
         if (readonly) {
             c.flags = NativeSessionWire.READ_ONLY;
@@ -320,7 +320,7 @@ final class NativeSettings {
     private NativeSessionWire.Config enhancerConfig(boolean readonly) {
         NativeSessionWire.Config c = new NativeSessionWire.Config();
         c.mode = NativeSessionWire.ENHANCER;
-        c.delayMs = 100;
+        c.delayMs = prefs.getInt("delay", 100);
         c.quality = prefs.getInt("enh.quality", 4);
         if (readonly) {
             c.flags = NativeSessionWire.READ_ONLY;
