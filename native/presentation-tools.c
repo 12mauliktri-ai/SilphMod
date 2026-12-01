@@ -192,6 +192,8 @@ static void fail(Presentation *s, uint32_t feature, uint32_t stage) {
     s->available &= ~feature;
     s->failed |= feature;
     s->stage = stage;
+    __android_log_print(ANDROID_LOG_INFO, "SilphEnhancer",
+                        "presentation feature=%u unsupported stage=%u", feature, stage);
 }
 
 static void *klass(Presentation *s, const char *assembly, const char *space, const char *name) {
