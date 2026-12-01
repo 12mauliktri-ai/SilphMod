@@ -795,8 +795,13 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
+    private static boolean switchWorked(String result) {
+        return result.isEmpty() || result.contains("Events injected") || result.contains("Switched");
+    }
+
     private String switchMessage(String result) {
-        if (result.isEmpty()) return "Switched.";
+        if (switchWorked(result))
+            return "Switched. The game is starting.";
         if (result.contains("No such file or directory") && result.contains("pokemongo"))
             return "The game's data folder was not found.\n\n"
                     + "Pokemon GO may not be installed, or it is installed under a different "
@@ -804,7 +809,11 @@ public final class MainActivity extends Activity {
                     + "su -c \"ls -ld /data/data/com.nianticlabs.pokemongo\"";
         if (result.contains("Permission denied"))
             return "Root access was refused while swapping the data folder.";
-        return result;
+        String[] lines = result.split("\n");
+        StringBuilder tail = new StringBuilder();
+        for (int i = Math.max(0, lines.length - 4); i < lines.length; i++)
+            tail.append(lines[i]).append('\n');
+        return tail.toString().trim();
     }
 
     private void askColumns(String key, int fallback) {
@@ -993,9 +1002,12 @@ public final class MainActivity extends Activity {
                     if (!accountsOpen.isEmpty())
                         settings.prefs.edit().putString("prevAccount", accountsOpen).apply();
                     String result = PogoAccounts.call(accountsScript, "load", name);
+                    boolean worked = switchWorked(result);
                     new AlertDialog.Builder(this).setTitle("Switch to " + name)
                             .setMessage(switchMessage(result))
-                            .setPositiveButton("Close", null).show();
+                            .setPositiveButton("Close", (close, index) -> {
+                                if (worked) show();
+                            }).show();
                 }).show();
     }
 
