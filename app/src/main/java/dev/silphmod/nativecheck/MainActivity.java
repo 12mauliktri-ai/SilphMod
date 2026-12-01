@@ -649,6 +649,9 @@ public final class MainActivity extends Activity {
                 .setOnClickListener(v -> askDelay());
         engine.addView(ui.text("Wait between game actions. Higher is slower but gentler.",
                 14, ModeUi.MUTED));
+        setting(engine, "Account grid columns",
+                String.valueOf(settings.prefs.getInt("gridCols", 3)))
+                .setOnClickListener(v -> askColumns());
 
         LinearLayout about = ui.card("ABOUT");
         about.addView(ui.text("SilphMod " + BuildConfig.VERSION_NAME, 17, ModeUi.TEXT));
@@ -676,6 +679,23 @@ public final class MainActivity extends Activity {
                 }).show();
     }
 
+    private void askColumns() {
+        EditText field = new EditText(this);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        field.setText(String.valueOf(settings.prefs.getInt("gridCols", 3)));
+        new AlertDialog.Builder(this).setTitle("Account grid columns (1 to 4)").setView(field)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    int value = 3;
+                    try {
+                        value = Integer.parseInt(field.getText().toString().trim());
+                    } catch (Exception ignored) {
+                    }
+                    settings.prefs.edit().putInt("gridCols", Math.max(1, Math.min(4, value))).apply();
+                    show();
+                }).show();
+    }
+
     private void accountsScreen() {
         LinearLayout card = ui.card("SAVED ACCOUNTS");
         TextView hint = ui.text("Looking for accounts\u2026", 14, ModeUi.MUTED);
@@ -699,8 +719,9 @@ public final class MainActivity extends Activity {
                         : summary);
                 if (accounts.isEmpty()) return;
                 LinearLayout row = null;
+                int columns = Math.max(1, Math.min(4, settings.prefs.getInt("gridCols", 3)));
                 for (int i = 0; i < accounts.size(); i++) {
-                    if (i % 4 == 0) {
+                    if (i % columns == 0) {
                         row = ui.row();
                         card.addView(row);
                     }
@@ -738,6 +759,14 @@ public final class MainActivity extends Activity {
     }
 
     private void confirmLoad(String name) {
+        if (CheckService.view.running) {
+            new AlertDialog.Builder(this).setTitle("Session running")
+                    .setMessage("Stop the SilphMod session first.\n\n" +
+                            "Switching closes the game and swaps its data, which the running " +
+                            "session would fight.")
+                    .setPositiveButton("Close", null).show();
+            return;
+        }
         new AlertDialog.Builder(this).setTitle("Switch to " + name + "?")
                 .setMessage("The game will be closed, its data swapped, then reopened.\n\n" +
                         "Stop the SilphMod session first if it is running.")
