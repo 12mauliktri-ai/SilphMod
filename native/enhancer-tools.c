@@ -939,8 +939,7 @@ int silph_enhancer_open(void *memory, size_t size, const SilphManagedApi *base,
                         SilphManagedResolver resolver, void *context, uint32_t offset,
                         const SilphSessionConfig *config, SilphVisualAllowed allow,
                         void *allow_context, SilphVisualAddress address) {
-    if (!memory || size != sizeof(Enhancer) || !base || !resolver || !config ||
-        (config->mode != 5 && config->mode != 1) ||
+    if (!memory || size != sizeof(Enhancer) || !base || !resolver || !config || config->mode != 5 ||
         !allow || !address || current || offset > 120 || offset % 8)
         return 1;
     Enhancer *s = memory;
