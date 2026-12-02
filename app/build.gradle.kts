@@ -50,8 +50,8 @@ android {
         targetSdk = 36
         val buildRun = providers.environmentVariable("GITHUB_RUN_NUMBER").orElse("0").get().toIntOrNull() ?: 0
         val gitSha = providers.environmentVariable("GITHUB_SHA").orElse("").get().take(7)
-        versionCode = 173000 + buildRun
-        versionName = if (buildRun > 0) "2.7.6+$buildRun" else "2.7.6"
+        versionCode = 174000 + buildRun
+        versionName = if (buildRun > 0) "2.8.0+$buildRun" else "2.8.0"
         buildConfigField("int", "BUILD_RUN", "$buildRun")
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         buildConfigField("String", "RAID_API_BASE", "\"$raidApi\"")
