@@ -80,12 +80,13 @@ final class PogoAccounts {
             "do [ -d \"/data/data/$c\" ] && P=\"$c\" && break; done; " +
             "[ -z \"$P\" ] && P=$DEF; " +
             "SUF=''; [ \"$P\" != \"$DEF\" ] && SUF=\"_$P\"; " +
-            "[ -d \"/data/local/pogo_accounts$SUF\" ] || { P=$DEF; SUF=''; }; " +
+            "D=\"/data/local/pogo_accounts$SUF\"; " +
+            "if [ ! -d \"$D\" ] || [ -z \"$(ls -1 \"$D\" 2>/dev/null)\" ]; " +
+            "then P=$DEF; SUF=''; D=/data/local/pogo_accounts; fi; " +
             "echo \"PKG=$P\"; " +
             "S=''; for c in /data/local/pogo.sh /data/local/bin/pogo.sh " +
             "/data/adb/service.d/pogo.sh /sdcard/pogo.sh; do [ -f \"$c\" ] && S=\"$c\" && break; done; " +
             "[ -z \"$S\" ] && S=$(ls -d /data/local/*pogo*.sh 2>/dev/null | head -1); " +
-            "D=\"/data/local/pogo_accounts$SUF\"; " +
             "[ -d \"$D\" ] || D=$(ls -d /data/local/pogo_accounts* 2>/dev/null | head -1); " +
             "M=/data/local/pogo_meta; " +
             "case \"$D\" in /data/local/pogo_accounts*) M=\"/data/local/pogo_meta${D#/data/local/pogo_accounts}\";; esac; " +
