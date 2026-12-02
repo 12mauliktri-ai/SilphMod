@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.os.*;
 import android.provider.Settings;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 
@@ -18,6 +19,12 @@ import java.util.*;
 public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private NativeSettings settings;
+    private String accountsScript = "";
+    private String accountsOpen = "";
+    private String accountsPkg = "";
+    private String accountsQuery = "";
+    private LinearLayout accountsGrid;
+    private final List<PogoAccounts.Account> accountsAll = new ArrayList<>();
     private ModeUi ui;
     private int mode, pendingStart;
     private TextView status, details, elapsed, raidLocationClock, raidCooldown, raidRemaining, mightyHint;
@@ -38,8 +45,12 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         settings = new NativeSettings(this);
         pendingStart = state == null ? 0 : state.getInt("pendingStart", 0);
+        ModeUi.theme(this);
         getWindow().setStatusBarColor(ModeUi.BG);
         getWindow().setNavigationBarColor(ModeUi.BG);
+        getWindow().getDecorView().setSystemUiVisibility(
+                android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
+                        android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         mode = state == null ? getIntent().getIntExtra("mode", 0) : state.getInt("mode", 0);
         show();
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
@@ -100,24 +111,29 @@ public final class MainActivity extends Activity {
         raidLocationClock = null;
         raidCooldown = null;
         raidRemaining = null;
-        if (mode != 6 && !NativeSessionWire.validMode(mode)) {
+        if (mode != 6 && mode != 7 && mode != 8 && !NativeSessionWire.validMode(mode)) {
             ui.title("SilphMod", BuildConfig.VERSION_NAME);
-            LinearLayout enhancer = ui.card("ENHANCER MODE");
-            enhancer.addView(ui.text("Manual play & quick encounters", 23, ModeUi.TEXT));
-            enhancer.addView(ui.text("Throw assistance · Scene skips · Buddy care", 14, ModeUi.MUTED));
-            ui.button(enhancer, "Open Enhancer Mode", true).setOnClickListener(v -> open(5));
-            LinearLayout farmer = ui.card("FARMER");
-            farmer.addView(ui.text("Autocatch & autospin", 23, ModeUi.TEXT));
-            farmer.addView(ui.text("Wild catches · PokéStops · Inventory", 14, ModeUi.MUTED));
-            ui.button(farmer, "Open Farmer", true).setOnClickListener(v -> open(1));
-            LinearLayout kec = ui.card("KECLEON (BETA)");
-            kec.addView(ui.text("Automatic Kecleon search & catch", 23, ModeUi.TEXT));
-            kec.addView(ui.text("Candidate queue · Automatic jumps · IV & shiny filters", 14, ModeUi.MUTED));
-            ui.button(kec, "Open Kecleon (BETA)", false).setOnClickListener(v -> open(2));
-            LinearLayout rocket = ui.card("AUTOROCKET (BETA)");
-            rocket.addView(ui.text("Automatic grunt battles & shadow catches", 23, ModeUi.TEXT));
-            rocket.addView(ui.text("Rocket queue · Team healing · IV & shiny filters", 14, ModeUi.MUTED));
-            ui.button(rocket, "Open AutoRocket (BETA)", false).setOnClickListener(v -> open(3));
+            String[] titles = {"Accounts", "Enhancer", "Farmer", "Kecleon", "AutoRocket", "Settings"};
+            String[] subtitles = {"Switch game account", "Manual play & assists", "Autocatch & autospin",
+                    "Kecleon search (BETA)", "Grunt battles (BETA)", "Theme · engine · backup"};
+            int[] colours = {0xff2196f3, 0xff8b5cf6, 0xff4caf50, 0xffff9800, 0xfff44336, 0xff607d8b};
+            int[] targets = {8, 5, 1, 2, 3, 7};
+            LinearLayout homeRow = null;
+            int homeColumns = Math.max(1, Math.min(4, settings.prefs.getInt("homeCols", 2)));
+            for (int i = 0; i < titles.length; i++) {
+                if (i % homeColumns == 0) {
+                    homeRow = ui.row();
+                    ui.page.addView(homeRow);
+                }
+                final int target = targets[i];
+                LinearLayout tile = homeTile(titles[i], subtitles[i], colours[i]);
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
+                int gap = ui.dp(5);
+                params.setMargins(gap, gap, gap, gap);
+                tile.setLayoutParams(params);
+                tile.setOnClickListener(v -> open(target));
+                homeRow.addView(tile);
+            }
             if (!BuildConfig.RAID_API_BASE.isBlank()) {
                 LinearLayout raid = ui.card("AUTORAID");
                 raid.addView(ui.text("Raid battles & automatic catches", 23, ModeUi.TEXT));
@@ -131,7 +147,7 @@ public final class MainActivity extends Activity {
             mode = 0;
             show();
         });
-        ui.title(mode == 6 ? "AutoRaid" : mode == 5 ? "Enhancer Mode" : mode == 1 ? "Farmer" : mode == 2 ? "Kecleon (BETA)" : "AutoRocket (BETA)", "SilphMod");
+        ui.title(mode == 8 ? "Accounts" : mode == 7 ? "Settings" : mode == 6 ? "AutoRaid" : mode == 5 ? "Enhancer Mode" : mode == 1 ? "Farmer" : mode == 2 ? "Kecleon (BETA)" : "AutoRocket (BETA)", "SilphMod");
         status = ui.text(CheckService.view.status, 17, ModeUi.ACCENT);
         ui.page.addView(status);
         if (mode == 5) {
@@ -147,6 +163,16 @@ public final class MainActivity extends Activity {
             serviceControls();
             ui.show();
             render();
+            return;
+        }
+        if (mode == 7) {
+            settingsScreen();
+            ui.show();
+            return;
+        }
+        if (mode == 8) {
+            accountsScreen();
+            ui.show();
             return;
         }
         elapsed = ui.text("00:00:00", 16, ModeUi.MUTED);
@@ -412,7 +438,7 @@ public final class MainActivity extends Activity {
     }
 
     private void render() {
-        if (status == null) return;
+        if (status == null || mode == 7 || mode == 8) return;
         if (mode == 6 && raidRemaining != null)
             set(raidRemaining, RaidProgress.remaining(settings.prefs) + " target victories remaining");
         if (mode == 6 && raidLocationClock != null) {
@@ -447,6 +473,7 @@ public final class MainActivity extends Activity {
     }
 
     private static void set(TextView view, String value) {
+        if (view == null) return;
         if (!view.getText().toString().equals(value)) view.setText(value);
     }
 
@@ -619,6 +646,394 @@ public final class MainActivity extends Activity {
         edit.setContentDescription(title);
         page.addView(edit);
         inputs.put(key, edit);
+    }
+
+    private LinearLayout homeTile(String title, String subtitle, int colour) {
+        LinearLayout tile = ui.column();
+        android.graphics.drawable.GradientDrawable shape =
+                new android.graphics.drawable.GradientDrawable();
+        shape.setColor(ModeUi.PANEL);
+        shape.setCornerRadius(ui.dp(18));
+        shape.setStroke(ui.dp(1), ModeUi.LINE);
+        tile.setBackground(shape);
+        tile.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(16));
+
+        View dot = new View(this);
+        android.graphics.drawable.GradientDrawable circle =
+                new android.graphics.drawable.GradientDrawable();
+        circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        circle.setColor(colour);
+        dot.setBackground(circle);
+        tile.addView(dot, new LinearLayout.LayoutParams(ui.dp(30), ui.dp(30)));
+
+        TextView name = ui.text(title, 17, ModeUi.TEXT);
+        name.setTypeface(null, android.graphics.Typeface.BOLD);
+        name.setPadding(0, ui.dp(8), 0, 0);
+        tile.addView(name);
+        tile.addView(ui.text(subtitle, 12, ModeUi.MUTED));
+        return tile;
+    }
+
+    private void settingsScreen() {
+        LinearLayout engine = ui.card("ENGINE");
+        setting(engine, "Action delay", settings.prefs.getInt("delay", 100) + " ms")
+                .setOnClickListener(v -> askDelay());
+        engine.addView(ui.text("Wait between game actions. Higher is slower but gentler.",
+                14, ModeUi.MUTED));
+        setting(engine, "Account grid columns",
+                String.valueOf(settings.prefs.getInt("gridCols", 3)))
+                .setOnClickListener(v -> askColumns("gridCols", 3));
+        setting(engine, "Home grid columns",
+                String.valueOf(settings.prefs.getInt("homeCols", 2)))
+                .setOnClickListener(v -> askColumns("homeCols", 2));
+
+        LinearLayout theme = ui.card("THEME");
+        int themeMode = settings.prefs.getInt("themeMode", 1);
+        setting(theme, "Appearance", ModeUi.THEME_NAMES[Math.max(0, Math.min(2, themeMode))])
+                .setOnClickListener(v -> askTheme());
+        int accentIdx = settings.prefs.getInt("accentIdx", 0);
+        setting(theme, "Accent",
+                ModeUi.ACCENT_NAMES[Math.max(0, Math.min(ModeUi.ACCENT_NAMES.length - 1, accentIdx))])
+                .setOnClickListener(v -> askAccent());
+
+        LinearLayout backup = ui.card("BACKUP");
+        backup.addView(ui.text("Save your settings to a file and restore them after a reinstall.",
+                14, ModeUi.MUTED));
+        ui.button(backup, "Export settings", false).setOnClickListener(v -> exportSettings());
+        ui.button(backup, "Import settings", false).setOnClickListener(v -> importSettings());
+
+        LinearLayout about = ui.card("ABOUT");
+        about.addView(ui.text("SilphMod " + BuildConfig.VERSION_NAME, 17, ModeUi.TEXT));
+        about.addView(ui.text("build " + BuildConfig.BUILD_RUN + " \u00b7 " + BuildConfig.GIT_SHA,
+                13, ModeUi.MUTED));
+        about.addView(ui.text("Pokemon GO 0.439.0", 13, ModeUi.MUTED));
+    }
+
+    private void askDelay() {
+        EditText field = new EditText(this);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        field.setText(String.valueOf(settings.prefs.getInt("delay", 100)));
+        new AlertDialog.Builder(this).setTitle("Action delay (ms)").setView(field)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    int value = 100;
+                    try {
+                        value = Integer.parseInt(field.getText().toString().trim());
+                    } catch (Exception ignored) {
+                    }
+                    if (value < 100) value = 100;
+                    if (value > 3000) value = 3000;
+                    settings.prefs.edit().putInt("delay", value).apply();
+                    show();
+                }).show();
+    }
+
+    private void askTheme() {
+        new AlertDialog.Builder(this).setTitle("Appearance")
+                .setSingleChoiceItems(ModeUi.THEME_NAMES, settings.prefs.getInt("themeMode", 1),
+                        (dialog, which) -> {
+                            settings.prefs.edit().putInt("themeMode", which).apply();
+                            ModeUi.theme(this);
+                            getWindow().setStatusBarColor(ModeUi.BG);
+                            getWindow().setNavigationBarColor(ModeUi.BG);
+                            show();
+                            dialog.dismiss();
+                        })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private void askAccent() {
+        new AlertDialog.Builder(this).setTitle("Accent")
+                .setSingleChoiceItems(ModeUi.ACCENT_NAMES, settings.prefs.getInt("accentIdx", 0),
+                        (dialog, which) -> {
+                            settings.prefs.edit().putInt("accentIdx", which).apply();
+                            ModeUi.theme(this);
+                            show();
+                            dialog.dismiss();
+                        })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private void exportSettings() {
+        new Thread(() -> {
+            String message;
+            try {
+                java.io.File file = SettingsBackup.export(this, settings.prefs);
+                message = "Saved to\n" + file.getAbsolutePath();
+            } catch (Exception error) {
+                message = "Export failed: " + error;
+            }
+            String text = message;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                new AlertDialog.Builder(this).setTitle("Export settings").setMessage(text)
+                        .setPositiveButton("Close", null).show();
+            });
+        }, "silph-backup").start();
+    }
+
+    private void importSettings() {
+        new AlertDialog.Builder(this).setTitle("Import settings")
+                .setMessage("Replaces the current settings with the saved file.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Import", (dialog, which) -> new Thread(() -> {
+                    String message;
+                    try {
+                        int count = SettingsBackup.restore(this, settings.prefs);
+                        message = "Restored " + count + " settings.";
+                    } catch (Exception error) {
+                        message = "Import failed: " + error;
+                    }
+                    String text = message;
+                    runOnUiThread(() -> {
+                        if (isFinishing()) return;
+                        ModeUi.theme(this);
+                        show();
+                        new AlertDialog.Builder(this).setTitle("Import settings").setMessage(text)
+                                .setPositiveButton("Close", null).show();
+                    });
+                }, "silph-restore").start())
+                .show();
+    }
+
+    private static boolean switchWorked(String result) {
+        return result.isEmpty() || result.contains("Events injected") || result.contains("Switched");
+    }
+
+    private String switchMessage(String result) {
+        if (switchWorked(result))
+            return "Switched. The game is starting.";
+        if (result.contains("No such file or directory") && result.contains("pokemongo"))
+            return "The game's data folder was not found.\n\n"
+                    + "Pokemon GO may not be installed, or it is installed under a different "
+                    + "package name.\n\nCheck in Termux:\n"
+                    + "su -c \"ls -ld /data/data/com.nianticlabs.pokemongo\"";
+        if (result.contains("Permission denied"))
+            return "Root access was refused while swapping the data folder.";
+        String[] lines = result.split("\n");
+        StringBuilder tail = new StringBuilder();
+        for (int i = Math.max(0, lines.length - 4); i < lines.length; i++)
+            tail.append(lines[i]).append('\n');
+        return tail.toString().trim();
+    }
+
+    private void askColumns(String key, int fallback) {
+        EditText field = new EditText(this);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        field.setText(String.valueOf(settings.prefs.getInt(key, fallback)));
+        new AlertDialog.Builder(this).setTitle("Columns (1 to 4)").setView(field)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    int value = fallback;
+                    try {
+                        value = Integer.parseInt(field.getText().toString().trim());
+                    } catch (Exception ignored) {
+                    }
+                    settings.prefs.edit().putInt(key, Math.max(1, Math.min(4, value))).apply();
+                    show();
+                }).show();
+    }
+
+    private void accountsScreen() {
+        LinearLayout head = ui.card("ACCOUNTS");
+        TextView hint = ui.text("Looking for accounts\u2026", 14, ModeUi.MUTED);
+        head.addView(hint);
+        String previous = settings.prefs.getString("prevAccount", "");
+        if (!previous.isEmpty() && !previous.equals(accountsOpen)) {
+            ui.button(head, "\u21ba  Swap back to " + previous, false)
+                    .setOnClickListener(v -> confirmLoad(previous));
+        }
+        EditText search = new EditText(this);
+        search.setHint("Search accounts");
+        search.setSingleLine(true);
+        search.setText(accountsQuery);
+        search.setTextColor(ModeUi.TEXT);
+        search.setHintTextColor(ModeUi.MUTED);
+        android.graphics.drawable.GradientDrawable field =
+                new android.graphics.drawable.GradientDrawable();
+        field.setColor(ModeUi.BG);
+        field.setCornerRadius(ui.dp(12));
+        field.setStroke(ui.dp(1), ModeUi.LINE);
+        search.setBackground(field);
+        search.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {
+            }
+
+            public void onTextChanged(CharSequence text, int start, int before, int count) {
+            }
+
+            public void afterTextChanged(android.text.Editable text) {
+                accountsQuery = text.toString().trim();
+                renderAccounts();
+            }
+        });
+        head.addView(search);
+        ui.space(ui.page, 8);
+        LinearLayout actions = ui.card("MANAGE");
+        ui.button(actions, "Save current account", true).setOnClickListener(v -> askSaveName());
+        ui.button(actions, "Refresh", false).setOnClickListener(v -> show());
+        LinearLayout card = ui.card("SAVED ACCOUNTS");
+        accountsGrid = card;
+        new Thread(() -> {
+            PogoAccounts.Snapshot snapshot = PogoAccounts.snapshot();
+            accountsScript = snapshot.script;
+            accountsOpen = snapshot.open;
+            accountsPkg = snapshot.pkg;
+            runOnUiThread(() -> {
+                if (isFinishing() || mode != 8) return;
+                if (!snapshot.ready()) {
+                    hint.setText("pogoswitch script not found.\n\n" + snapshot.summary());
+                    return;
+                }
+                accountsAll.clear();
+                accountsAll.addAll(snapshot.accounts);
+                hint.setText(accountsAll.isEmpty()
+                        ? "No saved accounts yet. Use Save current account."
+                        : accountsAll.size() + (accountsAll.size() == 1 ? " account saved" : " accounts saved"));
+                renderAccounts();
+            });
+        }, "silph-accounts").start();
+    }
+
+    private void renderAccounts() {
+        if (accountsGrid == null) return;
+        accountsGrid.removeAllViews();
+        String query = accountsQuery.toLowerCase(Locale.US);
+        List<PogoAccounts.Account> shown = new ArrayList<>();
+        for (PogoAccounts.Account account : accountsAll)
+            if (query.isEmpty() || account.name.toLowerCase(Locale.US).contains(query))
+                shown.add(account);
+        if (shown.isEmpty()) {
+            accountsGrid.addView(ui.text(accountsAll.isEmpty() ? "No saved accounts yet."
+                    : "No account matches \"" + accountsQuery + "\"", 14, ModeUi.MUTED));
+            return;
+        }
+        LinearLayout row = null;
+        int columns = Math.max(1, Math.min(4, settings.prefs.getInt("gridCols", 3)));
+        for (int i = 0; i < shown.size(); i++) {
+            if (i % columns == 0) {
+                row = ui.row();
+                accountsGrid.addView(row);
+            }
+            {
+                    PogoAccounts.Account account = shown.get(i);
+                    LinearLayout tile = ui.column();
+                    tile.setGravity(Gravity.CENTER_HORIZONTAL);
+                    android.graphics.drawable.GradientDrawable shape =
+                            new android.graphics.drawable.GradientDrawable();
+                    shape.setColor(ModeUi.PANEL);
+                    shape.setCornerRadius(ui.dp(16));
+                    shape.setStroke(ui.dp(account.current ? 2 : 1),
+                            account.current ? ModeUi.ACCENT : ModeUi.LINE);
+                    tile.setBackground(shape);
+                    tile.setPadding(ui.dp(6), ui.dp(10), ui.dp(6), ui.dp(10));
+
+                    TextView avatar = new TextView(this);
+                    avatar.setText(account.initial());
+                    avatar.setTextColor(0xffffffff);
+                    avatar.setTextSize(18);
+                    avatar.setGravity(Gravity.CENTER);
+                    android.graphics.drawable.GradientDrawable circle =
+                            new android.graphics.drawable.GradientDrawable();
+                    circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                    circle.setColor(account.color());
+                    avatar.setBackground(circle);
+                    LinearLayout.LayoutParams avatarParams =
+                            new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44));
+                    tile.addView(avatar, avatarParams);
+
+                    TextView title = ui.text(account.name, 13, ModeUi.TEXT);
+                    title.setGravity(Gravity.CENTER);
+                    title.setMaxLines(1);
+                    tile.addView(title);
+                    TextView when = ui.text(account.when(), 11, ModeUi.MUTED);
+                    when.setGravity(Gravity.CENTER);
+                    tile.addView(when);
+                    if (account.current) {
+                        TextView live = ui.text("\u2713 open now", 11, ModeUi.ACCENT);
+                        live.setGravity(Gravity.CENTER);
+                        tile.addView(live);
+                    }
+
+                    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
+                    int gap = ui.dp(3);
+                    params.setMargins(gap, gap, gap, gap);
+                    tile.setLayoutParams(params);
+                    row.addView(tile);
+                    tile.setOnClickListener(v -> confirmLoad(account.name));
+                    tile.setOnLongClickListener(v -> {
+                        askDelete(account.name);
+                        return true;
+                    });
+            }
+        }
+    }
+
+    private void askDelete(String name) {
+        new AlertDialog.Builder(this).setTitle("Delete " + name + "?")
+                .setMessage("The saved copy of this account is removed. The account itself is not affected.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (dialog, which) -> new Thread(() -> {
+                    String result = PogoAccounts.call(accountsPkg, accountsScript, "delete", name);
+                    runOnUiThread(() -> {
+                        if (isFinishing()) return;
+                        if (!result.isEmpty())
+                            new AlertDialog.Builder(this).setTitle("Delete " + name)
+                                    .setMessage(result).setPositiveButton("Close", null).show();
+                        show();
+                    });
+                }, "silph-accounts-delete").start())
+                .show();
+    }
+
+    private void confirmLoad(String name) {
+        if (CheckService.view.running) {
+            new AlertDialog.Builder(this).setTitle("Session running")
+                    .setMessage("Stop the SilphMod session first.\n\n" +
+                            "Switching closes the game and swaps its data, which the running " +
+                            "session would fight.")
+                    .setPositiveButton("Close", null).show();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Switch to " + name + "?")
+                .setMessage("The game will be closed, its data swapped, then reopened.\n\n" +
+                        "Stop the SilphMod session first if it is running.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Switch", (dialog, which) -> {
+                    if (!accountsOpen.isEmpty())
+                        settings.prefs.edit().putString("prevAccount", accountsOpen).apply();
+                    String result = PogoAccounts.call(accountsPkg, accountsScript, "load", name);
+                    if (switchWorked(result)) {
+                        Toast.makeText(this, "Switched to " + name, Toast.LENGTH_SHORT).show();
+                        show();
+                    } else {
+                        new AlertDialog.Builder(this).setTitle("Switch to " + name)
+                                .setMessage(switchMessage(result))
+                                .setPositiveButton("Close", null).show();
+                    }
+                }).show();
+    }
+
+    private void askSaveName() {
+        EditText field = new EditText(this);
+        field.setHint("account name");
+        field.setInputType(InputType.TYPE_CLASS_TEXT);
+        new AlertDialog.Builder(this).setTitle("Save current account").setView(field)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    String name = field.getText().toString().trim();
+                    if (name.isEmpty() || name.contains("/") || name.contains(" ")) {
+                        new AlertDialog.Builder(this).setTitle("Save account")
+                                .setMessage("Use a name without spaces or slashes.")
+                                .setPositiveButton("Close", null).show();
+                        return;
+                    }
+                    String result = PogoAccounts.call(accountsPkg, accountsScript, "save", name);
+                    new AlertDialog.Builder(this).setTitle("Saved " + name)
+                            .setMessage(result.isEmpty() ? "Done" : result)
+                            .setPositiveButton("Close", null).show();
+                }).show();
     }
 
     private void raidSettings() {
