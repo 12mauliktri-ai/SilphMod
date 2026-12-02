@@ -1004,12 +1004,14 @@ public final class MainActivity extends Activity {
                     if (!accountsOpen.isEmpty())
                         settings.prefs.edit().putString("prevAccount", accountsOpen).apply();
                     String result = PogoAccounts.call(accountsPkg, accountsScript, "load", name);
-                    boolean worked = switchWorked(result);
-                    new AlertDialog.Builder(this).setTitle("Switch to " + name)
-                            .setMessage(switchMessage(result))
-                            .setPositiveButton("Close", (close, index) -> {
-                                if (worked) show();
-                            }).show();
+                    if (switchWorked(result)) {
+                        Toast.makeText(this, "Switched to " + name, Toast.LENGTH_SHORT).show();
+                        show();
+                    } else {
+                        new AlertDialog.Builder(this).setTitle("Switch to " + name)
+                                .setMessage(switchMessage(result))
+                                .setPositiveButton("Close", null).show();
+                    }
                 }).show();
     }
 
