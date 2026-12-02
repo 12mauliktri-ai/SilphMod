@@ -35,6 +35,26 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
 
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SILPH_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SILPH_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SILPH_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SILPH_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "No signing key configured - using the throwaway debug key."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/silph.jks"
+          {
+            echo "SILPH_KEYSTORE=$RUNNER_TEMP/silph.jks"
+            echo "SILPH_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "SILPH_KEY_ALIAS=$KEY_ALIAS"
+            echo "SILPH_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "Signing with the configured keystore."
+
       - name: Build debug APK and native libraries
         env:
           SILPH_RAID_API: ${{ vars.SILPH_RAID_API }}

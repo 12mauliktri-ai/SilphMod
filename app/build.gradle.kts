@@ -79,6 +79,9 @@ android {
             keyPassword = providers.environmentVariable("SILPH_KEY_PASSWORD").get()
         }
     }
-    buildTypes { release { isMinifyEnabled = false; if (releaseStore != null) signingConfig = signingConfigs.getByName("publication") } }
+    buildTypes {
+        release { isMinifyEnabled = false; if (releaseStore != null) signingConfig = signingConfigs.getByName("publication") }
+        debug { if (releaseStore != null) signingConfig = signingConfigs.getByName("publication") }
+    }
 }
 tasks.named("preBuild").configure { dependsOn(nativeArtifacts) }
