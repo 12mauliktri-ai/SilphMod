@@ -21,3 +21,6 @@ local.properties
 distributions/
 .DS_Store
 Thumbs.db
+*.jks
+*.b64
+*.keystore
